@@ -1,0 +1,3186 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIS 15e 互動式心智圖考前複習系統 | Interactive Mind Map</title>
+  <style>
+    /* =========================================================
+       Design Tokens & Base Reset (Pure Vanilla CSS, Zero CDN)
+       ========================================================= */
+    :root {
+      --bg-canvas: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --text-main: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border-light: #e2e8f0;
+      --border-mid: #cbd5e1;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 14px 34px rgba(15, 23, 42, 0.14);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --toolbar-h: 56px;
+      --panel-w: 440px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+
+      /* Exact Branch Color Palette */
+      --c-root-bd: #1e293b; --c-root-line: #475569;
+      --c-indigo-bd: #4f46e5; --c-indigo-line: #6366f1;
+      --c-emerald-bd: #059669; --c-emerald-line: #10b981;
+      --c-rose-bd: #e11d48; --c-rose-line: #f43f5e;
+      --c-amber-bd: #d97706; --c-amber-line: #f59e0b;
+      --c-sky-bd: #0284c7; --c-sky-line: #0ea5e9;
+      --c-violet-bd: #7c3aed; --c-violet-line: #8b5cf6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      color: var(--text-main);
+      background: var(--bg-canvas);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea { font-family: inherit; }
+
+    /* =========================================================
+       Top Toolbar
+       ========================================================= */
+    #topbar {
+      height: var(--toolbar-h);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+      position: relative;
+      z-index: 40;
+    }
+
+    body.immersive #topbar { display: none; }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand-badge {
+      background: #1e293b;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .chapter-tabs {
+      display: flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 3px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Segmented Bilingual Toggle */
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border-light);
+      flex-shrink: 0;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .lang-btn.active {
+      background: #1e293b;
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Search Box */
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      max-width: 240px;
+      min-width: 130px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 28px 0 30px;
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      background: var(--bg-subtle);
+      font-size: 13px;
+      color: var(--text-main);
+      outline: none;
+      transition: all 0.16s ease;
+    }
+
+    .search-input:focus {
+      background: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 13px;
+      padding: 2px 4px;
+      display: none;
+    }
+
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      min-width: 310px;
+      max-height: 340px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      display: none;
+      z-index: 60;
+    }
+
+    .search-dropdown.open { display: block; }
+
+    .search-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--bg-subtle);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: var(--accent-soft); }
+
+    .search-item-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .search-ch-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .search-item-snippet {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .search-empty {
+      padding: 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Action Buttons */
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .tool-btn:hover {
+      background: var(--bg-subtle);
+      border-color: var(--border-mid);
+    }
+
+    .tool-btn.active-cloze {
+      background: #4f46e5;
+      color: #ffffff;
+      border-color: #4338ca;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.28);
+    }
+
+    .tool-btn.primary {
+      background: var(--accent-soft);
+      color: #4338ca;
+      border-color: #c7d2fe;
+    }
+
+    .tool-btn.primary:hover { background: #e0e7ff; }
+
+    /* =========================================================
+       Main Workspace (Canvas + Right Sidebar)
+       ========================================================= */
+    #workspace {
+      display: flex;
+      width: 100%;
+      height: calc(100vh - var(--toolbar-h));
+      position: relative;
+      overflow: hidden;
+    }
+
+    body.immersive #workspace { height: 100vh; }
+
+    /* Mind Map Canvas */
+    #canvas-container {
+      flex: 1;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container:active { cursor: grabbing; }
+
+    #mindmap-world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    #mindmap-edges {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    #mindmap-nodes {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    /* Mind Map Node Cards (Crisp White + Colored Border + 3-Part Structure) */
+    .mm-node {
+      position: absolute;
+      padding: 11px 15px;
+      border-radius: 12px;
+      border: 1.8px solid var(--c-root-bd);
+      background: #ffffff;
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: box-shadow 0.16s ease, transform 0.16s ease;
+      width: 245px;
+      word-break: break-word;
+    }
+
+    .mm-node:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    .mm-node.selected {
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.28), var(--shadow-md);
+      z-index: 10;
+    }
+
+    .mm-node.search-match {
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.65), var(--shadow-md);
+    }
+
+    .mm-node.level-0 {
+      width: 260px;
+      background: #f8fafc;
+      border: 2px solid #1e293b;
+      padding: 14px 18px;
+      box-shadow: var(--shadow-md);
+    }
+
+    /* Branch Border Colors */
+    .mm-node.branch-indigo { border-color: var(--c-indigo-bd); }
+    .mm-node.branch-emerald { border-color: var(--c-emerald-bd); }
+    .mm-node.branch-rose { border-color: var(--c-rose-bd); }
+    .mm-node.branch-amber { border-color: var(--c-amber-bd); }
+    .mm-node.branch-sky { border-color: var(--c-sky-bd); }
+    .mm-node.branch-violet { border-color: var(--c-violet-bd); }
+
+    .node-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.35;
+    }
+
+    .mm-node.level-0 .node-title {
+      font-size: 15px;
+    }
+
+    .node-sub {
+      font-size: 12px;
+      font-weight: 500;
+      color: #475569;
+      margin-top: 3px;
+      line-height: 1.35;
+    }
+
+    .node-divider {
+      border: none;
+      border-top: 1px dashed #e2e8f0;
+      margin: 7px 0 6px;
+    }
+
+    .node-preview {
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+
+    /* Circular +/- Toggle Button */
+    .mm-toggle {
+      position: absolute;
+      right: -12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.8px solid var(--c-root-bd);
+      background: #ffffff;
+      color: var(--c-root-bd);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 5;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease;
+    }
+
+    .mm-node.branch-indigo .mm-toggle { border-color: var(--c-indigo-bd); color: var(--c-indigo-bd); }
+    .mm-node.branch-emerald .mm-toggle { border-color: var(--c-emerald-bd); color: var(--c-emerald-bd); }
+    .mm-node.branch-rose .mm-toggle { border-color: var(--c-rose-bd); color: var(--c-rose-bd); }
+    .mm-node.branch-amber .mm-toggle { border-color: var(--c-amber-bd); color: var(--c-amber-bd); }
+    .mm-node.branch-sky .mm-toggle { border-color: var(--c-sky-bd); color: var(--c-sky-bd); }
+    .mm-node.branch-violet .mm-toggle { border-color: var(--c-violet-bd); color: var(--c-violet-bd); }
+
+    .mm-toggle:hover {
+      background: #1e293b;
+      color: #ffffff !important;
+      border-color: #1e293b !important;
+      transform: translateY(-50%) scale(1.1);
+    }
+
+    /* Edited / Personal Note Badge */
+    .mm-badge {
+      position: absolute;
+      top: -9px;
+      right: -7px;
+      background: #fefce8;
+      border: 1.5px solid #facc15;
+      border-radius: 999px;
+      font-size: 11px;
+      padding: 1px 5px;
+      line-height: 1.2;
+      box-shadow: var(--shadow-sm);
+      pointer-events: none;
+    }
+
+    /* Bottom-Left Floating Canvas Controls */
+    #canvas-controls {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      box-shadow: var(--shadow-md);
+      z-index: 25;
+    }
+
+    .ctrl-btn {
+      height: 32px;
+      min-width: 32px;
+      padding: 0 9px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s;
+    }
+
+    .ctrl-btn:hover { background: var(--bg-subtle); }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-light);
+      margin: 0 2px;
+    }
+
+    .zoom-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-width: 42px;
+      text-align: center;
+    }
+
+    /* Dark Navy Vertical Sidebar Handle (Matches Reference Screenshot) */
+    #sidebar-handle {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      padding: 14px 4px;
+      background: #1e293b;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px 0 0 10px;
+      box-shadow: -3px 3px 12px rgba(15, 23, 42, 0.18);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      z-index: 28;
+      transition: background 0.15s ease, padding 0.15s ease;
+    }
+
+    #sidebar-handle:hover {
+      background: #0f172a;
+      padding-right: 6px;
+    }
+
+    /* Collapsed Mode Bottom Hint Bar */
+    #collapsed-hint {
+      position: absolute;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      padding: 8px 10px 8px 16px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-lg);
+      z-index: 26;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      max-width: 90%;
+    }
+
+    #collapsed-hint.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    #collapsed-hint-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 280px;
+    }
+
+    #collapsed-hint-btn {
+      border: none;
+      background: #4f46e5;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #collapsed-hint-btn:hover { background: #4338ca; }
+
+    /* Exit Immersive Floating Button */
+    #exit-immersive-btn {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 90;
+      background: rgba(15, 23, 42, 0.9);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow-md);
+      display: none;
+    }
+
+    body.immersive #exit-immersive-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* =========================================================
+       Right-Side Notes Panel (FIXED CARD SPACING & EXACT PALETTE)
+       ========================================================= */
+    #notes-panel {
+      width: var(--panel-w);
+      height: 100%;
+      background: #ffffff;
+      border-left: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: width 0.22s ease, opacity 0.2s ease;
+      z-index: 30;
+      overflow: hidden;
+    }
+
+    #notes-panel.collapsed {
+      width: 0;
+      border-left: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-header {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--border-light);
+      background: #ffffff;
+    }
+
+    .panel-breadcrumb {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .panel-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.35;
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .section-kicker {
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-outline-btn {
+      border: 1px solid var(--border-mid);
+      background: #ffffff;
+      color: #334155;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+    }
+
+    .pill-outline-btn:hover {
+      background: var(--bg-subtle);
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+
+    /* CRITICAL FIX: Flex column with generous 14px gap so cards NEVER stick together */
+    #lecture-content-area {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .note-section,
+    .chart-box,
+    .example-box,
+    .warning-box {
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 0;
+    }
+
+    .note-section {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    }
+
+    .chart-box {
+      background: #f8fafc;
+      border: 1px solid #c7d2fe;
+    }
+
+    .example-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+    }
+
+    .warning-box {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-left: 4px solid #fb923c;
+    }
+
+    .note-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #475569;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chart-box .note-section-title { color: #4338ca; }
+    .example-box .note-section-title { color: #047857; }
+    .warning-box .note-section-title { color: #9a3412; }
+
+    .note-content {
+      font-size: 13.8px;
+      line-height: 1.68;
+      color: #0f172a;
+    }
+
+    .warning-box .note-content { color: #7c2d12; }
+
+    .note-content ul, .note-content ol {
+      padding-left: 20px;
+      margin-top: 4px;
+    }
+
+    .note-content li { margin-bottom: 6px; }
+    .note-content li:last-child { margin-bottom: 0; }
+    .note-content strong { color: #0f172a; }
+    .note-content code {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      color: #334155;
+    }
+
+    /* Active Recall Cloze Styling */
+    .cloze {
+      font-weight: 700;
+      color: #4338ca;
+      background: #eef2ff;
+      padding: 1px 6px;
+      border-radius: 5px;
+      transition: all 0.16s ease;
+    }
+
+    body.cloze-mode .cloze {
+      background: #4f46e5;
+      color: transparent !important;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    }
+
+    body.cloze-mode .cloze:hover { background: #4338ca; }
+
+    body.cloze-mode .cloze.revealed {
+      background: #e0e7ff;
+      color: #312e81 !important;
+      user-select: text;
+    }
+
+    /* Custom Lecture Editor */
+    .lecture-editor-box {
+      background: #f8fafc;
+      border: 1.5px dashed #4f46e5;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lecture-editor-box.open { display: flex; }
+
+    .lecture-editor-box textarea {
+      width: 100%;
+      min-height: 150px;
+      padding: 10px;
+      border: 1px solid var(--border-mid);
+      border-radius: 8px;
+      font-size: 12.8px;
+      line-height: 1.5;
+      resize: vertical;
+      background: #ffffff;
+    }
+
+    .editor-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Personal Study Notes Box (Warm Butter-Yellow + Gold Border) */
+    .personal-notes-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .personal-notes-box {
+      background: #fefce8;
+      border: 1.5px solid #facc15;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .quick-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .tag-chip {
+      border: 1px solid #f59e0b;
+      background: #ffffff;
+      color: #b45309;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .tag-chip:hover {
+      background: #fef3c7;
+      border-color: #d97706;
+    }
+
+    #personal-note-input {
+      width: 100%;
+      min-height: 105px;
+      padding: 11px 12px;
+      border: 1.5px solid #fde047;
+      border-radius: 10px;
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: var(--text-main);
+      background: #ffffff;
+      resize: vertical;
+      outline: none;
+    }
+
+    #personal-note-input:focus {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.25);
+    }
+
+    .save-status {
+      font-size: 11.5px;
+      color: #a16207;
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* =========================================================
+       Summary Table Modal
+       ========================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 80;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 960px;
+      max-height: 88vh;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8fafc;
+    }
+
+    .modal-header h2 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .summary-table-wrap h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 10px;
+    }
+
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      line-height: 1.55;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+    }
+
+    .summary-table th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-mid);
+    }
+
+    .summary-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: top;
+    }
+
+    .summary-table tr:last-child td { border-bottom: none; }
+    .summary-table tr:nth-child(even) td { background: #f8fafc; }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 100;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 1040px) {
+      :root { --panel-w: 370px; }
+      .brand-badge { display: none; }
+      .tool-btn span.btn-text { display: none; }
+    }
+
+    @media (max-width: 720px) {
+      #topbar { flex-wrap: wrap; height: auto; padding: 8px 10px; }
+      #workspace { height: calc(100vh - 96px); }
+      #notes-panel {
+        position: fixed;
+        right: 0; top: 0; bottom: 0;
+        width: 92vw;
+        max-width: 420px;
+        box-shadow: var(--shadow-lg);
+      }
+      #notes-panel.collapsed { width: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Toolbar -->
+  <header id="topbar">
+    <div class="brand-group">
+      <div class="brand-badge" id="ui-brand">MIS 15e 考前複習</div>
+      <nav class="chapter-tabs" id="chapter-tabs">
+        <button class="tab-btn active" data-ch="ch5" id="tab-ch5">Ch.5 IT 基礎設施</button>
+        <button class="tab-btn" data-ch="ch9" id="tab-ch9">Ch.9 企業應用系統</button>
+        <button class="tab-btn" data-ch="ch10" id="tab-ch10">Ch.10 電子商務</button>
+      </nav>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="search-input" class="search-input" placeholder="搜尋講義或個人筆記..." autocomplete="off" />
+      <button id="search-clear" class="search-clear" title="Clear">✕</button>
+      <div id="search-dropdown" class="search-dropdown"></div>
+    </div>
+
+    <div class="toolbar-actions">
+      <div class="lang-toggle" title="Switch Language / 切換語言">
+        <button class="lang-btn active" id="lang-zh" data-lang="zh">繁中</button>
+        <button class="lang-btn" id="lang-en" data-lang="en">EN</button>
+      </div>
+      <button id="btn-cloze" class="tool-btn">🧠 <span class="btn-text" id="ui-cloze">背誦遮罩</span></button>
+      <button id="btn-summary" class="tool-btn primary">📊 <span class="btn-text" id="ui-summary">必考總表</span></button>
+      <button id="btn-export" class="tool-btn" title="Export JSON">💾 <span class="btn-text" id="ui-export">匯出</span></button>
+      <button id="btn-import" class="tool-btn" title="Import JSON">📂 <span class="btn-text" id="ui-import">匯入</span></button>
+      <input type="file" id="import-file" accept=".json" style="display:none" />
+      <button id="btn-fullscreen" class="tool-btn" title="Fullscreen / Zen Mode">⛶</button>
+    </div>
+  </header>
+
+  <!-- Exit Immersive Mode Button -->
+  <button id="exit-immersive-btn">✕ 退出沉浸模式</button>
+
+  <!-- Main Workspace -->
+  <main id="workspace">
+    <!-- Left / Full Mind Map Canvas -->
+    <section id="canvas-container">
+      <div id="mindmap-world">
+        <svg id="mindmap-edges"></svg>
+        <div id="mindmap-nodes"></div>
+      </div>
+
+      <!-- Bottom-Left Floating Canvas Controls -->
+      <div id="canvas-controls">
+        <button class="ctrl-btn" id="ctrl-zoom-out" title="Zoom Out">－</button>
+        <span class="zoom-label" id="zoom-label">100%</span>
+        <button class="ctrl-btn" id="ctrl-zoom-in" title="Zoom In">＋</button>
+        <div class="ctrl-divider"></div>
+        <button class="ctrl-btn" id="ctrl-fit">適應畫面</button>
+        <button class="ctrl-btn" id="ctrl-expand-all">全部展開</button>
+        <button class="ctrl-btn" id="ctrl-collapse-all">全部收合</button>
+      </div>
+
+      <!-- Collapsed Mode Bottom Hint Bar -->
+      <div id="collapsed-hint">
+        <span id="collapsed-hint-title">節點名稱</span>
+        <button id="collapsed-hint-btn">開啟筆記</button>
+      </div>
+
+      <!-- Dark Navy Vertical Sidebar Toggle Handle -->
+      <button id="sidebar-handle">▶ 收合</button>
+    </section>
+
+    <!-- Right-Side Notes Panel -->
+    <aside id="notes-panel">
+      <div class="panel-header">
+        <div class="panel-breadcrumb" id="panel-breadcrumb">Ch.5 IT 基礎設施</div>
+        <h2 class="panel-title" id="panel-title">請點選心智圖節點</h2>
+      </div>
+
+      <div class="panel-body" id="panel-body">
+        <!-- Textbook Key Points Header Row -->
+        <div class="section-header-row">
+          <div class="section-kicker" id="ui-key-points-title">📖 講義考點</div>
+          <button id="btn-edit-lecture" class="pill-outline-btn">✏️ <span id="ui-edit-btn">編輯講義</span></button>
+        </div>
+
+        <!-- Custom Lecture Editor -->
+        <div class="lecture-editor-box" id="lecture-editor-box">
+          <div id="ui-editor-hint" style="font-size:12px; font-weight:700; color:#4338ca;">✏️ 自訂編輯此節點講義內容（支援 HTML 與 &lt;span class="cloze"&gt;）</div>
+          <textarea id="lecture-editor-textarea"></textarea>
+          <div class="editor-actions">
+            <button id="btn-reset-lecture" class="pill-outline-btn" style="color:#dc2626; border-color:#fecaca;">↺ <span id="ui-reset-btn">還原預設</span></button>
+            <div style="display:flex; gap:6px;">
+              <button id="btn-cancel-edit" class="pill-outline-btn"><span id="ui-cancel-btn">關閉</span></button>
+              <button id="btn-save-lecture" class="pill-outline-btn" style="background:#4f46e5; color:#fff; border-color:#4f46e5;"><span id="ui-save-btn">儲存修改</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rendered Lecture Content Cards (Flex Column with 14px gap) -->
+        <div id="lecture-content-area"></div>
+
+        <!-- Personal Study Notes Section (Warm Butter-Yellow Box) -->
+        <div class="personal-notes-wrap">
+          <div class="section-header-row">
+            <div class="section-kicker" id="ui-my-notes-title">📝 個人補充筆記</div>
+          </div>
+          <div class="personal-notes-box">
+            <div class="quick-tags" id="quick-tags"></div>
+            <textarea id="personal-note-input" placeholder="在這裡寫下你的專屬考前筆記、老師口訣或補充範例，輸入即自動儲存..."></textarea>
+            <div class="save-status">
+              <span id="save-status-text">已同步至本機儲存空間</span>
+              <span>Key: mis_ch5_9_10_v1</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Chapter Summary Table Modal -->
+  <div id="summary-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="summary-modal-title">📊 本章必考總表</h2>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="modal-cloze-btn" class="tool-btn">🧠 <span id="ui-modal-cloze">背誦遮罩</span></button>
+          <button id="btn-close-modal" class="pill-outline-btn">✕ <span id="ui-close-modal">關閉</span></button>
+        </div>
+      </div>
+      <div class="modal-body" id="summary-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast"></div>
+
+  <script>
+    /* =========================================================================
+       1. UI STRINGS (BILINGUAL ZH / EN)
+       ========================================================================= */
+    const STORAGE_KEY = 'mis_ch5_9_10_v1';
+
+    const UI_TEXT = {
+      zh: {
+        brand: 'MIS 15e 考前複習',
+        tabs: { ch5: 'Ch.5 IT 基礎設施', ch9: 'Ch.9 企業應用系統', ch10: 'Ch.10 電子商務' },
+        searchPlaceholder: '搜尋講義或個人筆記...',
+        cloze: '背誦遮罩',
+        summary: '必考總表',
+        exportBtn: '匯出',
+        importBtn: '匯入',
+        exitImmersive: '✕ 退出沉浸模式',
+        fit: '適應畫面',
+        expandAll: '全部展開',
+        collapseAll: '全部收合',
+        hideSidebar: '▶ 收合',
+        showSidebar: '◀ 展開',
+        viewNotes: '開啟筆記',
+        keyPointsTitle: '📖 講義考點',
+        editBtn: '編輯講義',
+        editorHint: '✏️ 自訂編輯此節點講義內容（支援 HTML 與 <span class="cloze">）',
+        resetBtn: '還原預設',
+        cancelBtn: '關閉',
+        saveBtn: '儲存修改',
+        myNotesTitle: '📝 個人補充筆記',
+        notesPlaceholder: '在這裡寫下你的專屬考前筆記、老師口訣或補充範例，輸入即自動儲存...',
+        savedSync: '已同步至本機儲存空間',
+        savedNow: '✓ 已自動儲存',
+        closeModal: '關閉',
+        secDef: '📌 核心定義',
+        secPoints: '📋 條列考點',
+        secChart: '📐 公式與圖表重點',
+        secExamples: '💡 講義實例與數據',
+        secWarning: '⚠️ 考試防雷提醒',
+        tags: [
+          { label: '+ 舉例', text: '【舉例】' },
+          { label: '+ 白話理解', text: '【白話理解】' },
+          { label: '+ 老師強調', text: '【老師強調】' },
+          { label: '+ 必考', text: '【必考】' }
+        ],
+        searchEmpty: '找不到符合關鍵字的講義或筆記',
+        toastClozeOn: '🧠 已開啟背誦遮罩：點擊色塊即可翻開核對',
+        toastClozeOff: '已關閉背誦遮罩模式',
+        toastSavedEdit: '✓ 已儲存此節點自訂講義內容',
+        toastResetEdit: '↺ 已還原此節點預設講義內容',
+        toastExported: '💾 已匯出筆記備份檔 (JSON)',
+        toastImported: '📂 筆記匯入成功！',
+        toastLang: '已切換為繁體中文版（保留原文專有名詞）'
+      },
+      en: {
+        brand: 'MIS 15e Exam Review',
+        tabs: { ch5: 'Ch.5 IT Infrastructure', ch9: 'Ch.9 Enterprise Apps', ch10: 'Ch.10 E-commerce' },
+        searchPlaceholder: 'Search textbook & study notes...',
+        cloze: 'Active Recall',
+        summary: 'Summary Table',
+        exportBtn: 'Export',
+        importBtn: 'Import',
+        exitImmersive: '✕ Exit Zen Mode',
+        fit: 'Fit Screen',
+        expandAll: 'Expand All',
+        collapseAll: 'Collapse All',
+        hideSidebar: '▶ Hide',
+        showSidebar: '◀ Show',
+        viewNotes: 'View Notes',
+        keyPointsTitle: '📖 TEXTBOOK KEY POINTS',
+        editBtn: 'Edit Content',
+        editorHint: '✏️ Edit node content (supports HTML & <span class="cloze">)',
+        resetBtn: 'Reset Default',
+        cancelBtn: 'Cancel',
+        saveBtn: 'Save Changes',
+        myNotesTitle: '📝 MY STUDY NOTES & EXAMPLES',
+        notesPlaceholder: 'Add your own examples, MCQ distinctions, or mnemonics... (auto-saves as you type)',
+        savedSync: 'Synced to local browser storage',
+        savedNow: '✓ Auto-saved',
+        closeModal: 'Close',
+        secDef: '📌 CORE DEFINITION',
+        secPoints: '📋 KEY EXAM POINTS',
+        secChart: '📐 FORMULAS & FIGURES',
+        secExamples: '💡 REAL-WORLD EXAMPLES & DATA',
+        secWarning: '⚠️ EXAM TRAP ALERT',
+        tags: [
+          { label: '+ Example', text: '[Example]' },
+          { label: '+ Key Distinction', text: '[Key Distinction]' },
+          { label: '+ Exam Trap', text: '[Exam Trap]' },
+          { label: '+ Mnemonic', text: '[Mnemonic]' }
+        ],
+        searchEmpty: 'No matching textbook content or notes found',
+        toastClozeOn: '🧠 Active Recall ON: Click blurred terms to reveal',
+        toastClozeOff: 'Active Recall OFF',
+        toastSavedEdit: '✓ Custom content saved',
+        toastResetEdit: '↺ Restored default textbook content',
+        toastExported: '💾 Exported notes backup (JSON)',
+        toastImported: '📂 Notes imported successfully!',
+        toastLang: 'Switched to Full English Edition (Laudon 15e)'
+      }
+    };
+
+    /* =========================================================================
+       2. COMPLETE BILINGUAL LECTURE DATA (Ch.5, Ch.9, Ch.10)
+       ========================================================================= */
+    const CHAPTERS = {
+      ch5: {
+        name: { zh: 'Ch.5 IT 基礎設施：硬體與軟體', en: 'Ch.5 IT Infrastructure: Hardware & Software' },
+        root: {
+          id: 'ch5_root',
+          zh: { title: 'Ch.5 IT 基礎設施', sub: 'Hardware & Software', preview: '5.1 組成 · 5.2 硬體趨勢 · 5.3 軟體 · 5.4 管理' },
+          en: { title: 'Ch.5 IT Infrastructure', sub: 'Hardware & Software', preview: '5.1 Components · 5.2 Hardware · 5.3 Software · 5.4 Mgmt' },
+          content: {
+            zh: {
+              def: '本章涵蓋 <span class="cloze">IT Infrastructure（IT 基礎設施）</span> 的五大組成元件、電腦硬體與主從式架構、當代硬體趨勢（行動平台、BYOD、虛擬化、雲端與邊緣運算）、電腦軟體與趨勢，以及硬體與軟體管理議題（容量規劃、TCO、MDM、在地化）。',
+              points: [
+                '<strong>5.1</strong> 辨識 IT 基礎設施的五大組成元件。',
+                '<strong>5.2</strong> 描述企業使用的主要硬體、資料儲存、輸入輸出技術與當代硬體趨勢。',
+                '<strong>5.3</strong> 描述企業使用的主要電腦軟體類型與軟體趨勢。',
+                '<strong>5.4</strong> 辨識管理硬體與軟體技術的主要議題。'
+              ],
+              chart: '點擊上方「📊 必考總表」可快速對照 IaaS/PaaS/SaaS、公私混合雲與 TCO 模型。'
+            },
+            en: {
+              def: 'Covers the 5 components of <span class="cloze">IT Infrastructure</span>, computer hardware & client/server architectures, current hardware trends (mobile, BYOD, virtualization, cloud, edge), software & software trends, and key management issues (capacity planning, TCO, MDM, localization).',
+              points: [
+                '<strong>5.1</strong> Identify the components of IT infrastructure.',
+                '<strong>5.2</strong> Describe major computer hardware, data storage, input/output technologies, and hardware trends.',
+                '<strong>5.3</strong> Describe major types of computer software used in business and software trends.',
+                '<strong>5.4</strong> Identify principal issues in managing hardware and software technology.'
+              ],
+              chart: 'Click <strong>Summary Table</strong> in the top bar to drill Client/Server, Cloud Service/Deployment Models, and TCO.'
+            }
+          },
+          children: [
+            {
+              id: 'ch5_1',
+              branch: 'indigo',
+              zh: { title: '5.1 IT 基礎設施組成', sub: 'Infrastructure Components', preview: 'Figure 5.1 五大核心元件' },
+              en: { title: '5.1 IT Infrastructure Components', sub: 'Platform for All Business IS', preview: 'Figure 5.1 · 5 Core Components' },
+              content: {
+                zh: {
+                  def: '<span class="cloze">IT infrastructure</span> 是支撐企業所有資訊系統的基礎平台（Platform for supporting all information systems in the business）。',
+                  points: [
+                    '1. <span class="cloze">Computer hardware</span>（電腦硬體）',
+                    '2. <span class="cloze">Computer software</span>（電腦軟體）',
+                    '3. <span class="cloze">Data management technology</span>（資料管理技術）',
+                    '4. <span class="cloze">Networking and telecommunications technology</span>（網路與電信技術）',
+                    '5. <span class="cloze">Technology services</span>（技術服務）'
+                  ],
+                  chart: '<strong>Figure 5.1 IT Infrastructure Components</strong>：圓餅圖顯示上述五大元件共同構成企業 IT 基礎設施。',
+                  examples: '<strong>課堂討論 #2</strong>：若 <span class="cloze">LINE</span> 今天當機，需判斷問題最可能出在硬體、軟體、資料、網路還是技術服務。'
+                },
+                en: {
+                  def: '<span class="cloze">IT infrastructure</span> is the platform for supporting all information systems in the business.',
+                  points: [
+                    '1. <span class="cloze">Computer hardware</span>',
+                    '2. <span class="cloze">Computer software</span>',
+                    '3. <span class="cloze">Data management technology</span>',
+                    '4. <span class="cloze">Networking and telecommunications technology</span>',
+                    '5. <span class="cloze">Technology services</span>'
+                  ],
+                  chart: '<strong>Figure 5.1 IT Infrastructure Components</strong>: Circular diagram illustrating the 5 foundational pillars.',
+                  examples: '<strong>Class Discussion #2</strong>: If <span class="cloze">LINE</span> goes down today, diagnose whether the root cause is hardware, software, data, networking, or technology services.'
+                }
+              }
+            },
+            {
+              id: 'ch5_2',
+              branch: 'emerald',
+              zh: { title: '5.2 硬體、架構與儲存 I/O', sub: 'Hardware, Client/Server & Storage', preview: '電腦類型 · N-tier · SSD/雲端' },
+              en: { title: '5.2 Hardware, Architecture & I/O', sub: 'Computers, Client/Server & Storage', preview: '5 Computer Types · N-tier · SSDs' },
+              content: {
+                zh: {
+                  def: '涵蓋企業使用的五大電腦類型、分散式與主從式網路架構，以及輔助儲存與輸入輸出技術。',
+                  points: ['熟記台灣實例（NTU/NSYSU 選課、銀行 ATM、中研院）與蝦皮 N-tier 架構分工。']
+                },
+                en: {
+                  def: 'Covers the 5 types of computers, distributed client/server architectures, and secondary storage & I/O devices.',
+                  points: ['Focus on Taiwan examples (NSYSU course registration, bank ATMs, Academia Sinica) and Shopee N-tier architecture.']
+                }
+              },
+              children: [
+                {
+                  id: 'ch5_2_1',
+                  zh: { title: '五大電腦類型', sub: 'Types of Computers', preview: 'PC · Server · Mainframe · Super · Grid' },
+                  en: { title: 'Types of Computers', sub: 'Individual to Grid Scale', preview: 'PC · Server · Mainframe · Super · Grid' },
+                  content: {
+                    zh: {
+                      def: '依運算規模與服務對象分為五大類。',
+                      points: [
+                        '<strong>PCs & Mobile devices</strong>：供個人使用（LINE、IG、行動支付）。',
+                        '<strong><span class="cloze">Servers</span>（伺服器）</strong>：供多數使用者同時存取。',
+                        '<strong><span class="cloze">Mainframes</span>（大型主機）</strong>：處理高可靠度龐大交易。',
+                        '<strong><span class="cloze">Supercomputers</span>（超級電腦）</strong>：極致科學、氣候與 AI 研究。',
+                        '<strong><span class="cloze">Grid computing</span>（網格運算）</strong>：多台電腦協同進行大型模擬。'
+                      ],
+                      examples: '<strong>老師台灣實例</strong>：伺服器＝<span class="cloze">NTU / NSYSU 選課系統</span>；大型主機＝<span class="cloze">台灣銀行業 ATM 轉帳與信用卡</span>；超級電腦＝<span class="cloze">中研院（Academia Sinica）</span>氣候/AI 研究。'
+                    },
+                    en: {
+                      def: 'Five major categories of computers based on scale and usage.',
+                      points: [
+                        '<strong>PCs & Mobile devices</strong>: For individuals (LINE, Instagram, mobile payment).',
+                        '<strong><span class="cloze">Servers</span></strong>: For many concurrent users.',
+                        '<strong><span class="cloze">Mainframes</span></strong>: High-volume, mission-critical transaction processing.',
+                        '<strong><span class="cloze">Supercomputers</span></strong>: Extreme scientific, climate, and AI research.',
+                        '<strong><span class="cloze">Grid computing</span></strong>: Linking many computers together for research or large simulations.'
+                      ],
+                      examples: '<strong>Instructor Examples</strong>: Servers = <span class="cloze">NTU / NSYSU course registration</span>; Mainframes = <span class="cloze">Taiwanese banks ATM & credit cards</span>; Supercomputers = <span class="cloze">Academia Sinica</span> climate/AI research.'
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_2_2',
+                  zh: { title: '分散式與主從式架構', sub: 'Client/Server & N-Tier', preview: 'Fig 5.2 & 5.3 · Shopee 實例' },
+                  en: { title: 'Client/Server & N-Tier', sub: 'Distributed Processing', preview: 'Fig 5.2 & 5.3 · Shopee Example' },
+                  content: {
+                    zh: {
+                      def: '<span class="cloze">Distributed processing</span> 透過網路連結多台電腦處理任務；<span class="cloze">Client/server computing</span> 將處理拆分給 Client 與 Server。',
+                      points: [
+                        '<strong>Two-tiered（Figure 5.2）</strong>：Client（UI + App function → Requests）⇄ Server（Data + App function + Network resources → Data & services）。',
+                        '<strong>Multi-tiered / <span class="cloze">N-tier</span>（Figure 5.3）</strong>：Client ⇄ Internet ⇄ <span class="cloze">Web Server</span> ⇄ <span class="cloze">Application Server</span> ⇄ 後端系統（Sales, Production, Accounting, HR）與 Database。'
+                      ],
+                      chart: '<strong>老師必背口訣</strong>：<ul><li>Two-tier：<code><span class="cloze">Client = ask + show; Server = process + store + respond</span></code></li><li>N-tier：<code><span class="cloze">Web server = traffic control</span>; <span class="cloze">Application server = business logic</span>; <span class="cloze">Database = data storage</span></code></li></ul>',
+                      examples: '<strong>Shopee Taiwan 實例</strong>：手機（Client）開商品頁 → Web server 導流 → Application server 查帳號、算折扣、確認庫存 → Database 讀資料回傳。',
+                      warning: '新手機開 App 還是很慢？通常是「<span class="cloze">Server-side issue</span>」（伺服器負載或網路瓶頸），而非 Client 端硬體問題！'
+                    },
+                    en: {
+                      def: '<span class="cloze">Distributed processing</span> uses multiple computers linked by a network. <span class="cloze">Client/server computing</span> splits processing between clients and servers.',
+                      points: [
+                        '<strong>Two-tiered (Figure 5.2)</strong>: Simplest form. Client (User interface, App function -> Requests) <-> Server (Data, App function, Network resources -> Data & services).',
+                        '<strong>Multi-tiered / <span class="cloze">N-tier</span> (Figure 5.3)</strong>: Client <-> Internet <-> <span class="cloze">Web Server</span> <-> <span class="cloze">Application Server</span> <-> Backend Systems (Sales, Production, Accounting, HR) & Database.'
+                      ],
+                      chart: '<strong>Key Formulas</strong>:<ul><li>Two-tier: <code><span class="cloze">Client = ask + show; Server = process + store + respond</span></code></li><li>N-tier: <code><span class="cloze">Web server = traffic control</span>; <span class="cloze">Application server = business logic</span>; <span class="cloze">Database = data storage</span></code></li></ul>',
+                      examples: '<strong>Shopee Taiwan Example</strong>: Phone (Client) opens product page -> Web server routes request -> Application server checks account, calculates discounts, confirms stock -> reads from Database.',
+                      warning: 'If a brand-new phone still runs an app slowly, it is most likely a <span class="cloze">server-side issue</span> (concurrency bottleneck) rather than a client hardware issue.'
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_2_3',
+                  zh: { title: '儲存、輸入與輸出技術', sub: 'Storage, Input & Output', preview: 'SSDs · Cloud · Touch · Display' },
+                  en: { title: 'Storage, Input & Output', sub: 'Secondary Storage & I/O', preview: 'SSDs · Cloud · Touch · Display' },
+                  content: {
+                    zh: {
+                      def: '企業資料保存與人機互動的基礎硬體設備。',
+                      points: [
+                        '<strong>Secondary storage</strong>：Magnetic disk、<span class="cloze">Solid state drives (SSDs)</span>（PC 與平板最常見）、USB drives、Optical drives、Magnetic tape、Storage networks、Cloud computing services。',
+                        '<strong>Input devices</strong>：Keyboard、mouse、touch screen 等。',
+                        '<strong>Output devices</strong>：Display screen、printers、audio output。'
+                      ]
+                    },
+                    en: {
+                      def: 'Core hardware for persistent data storage and human-computer interaction.',
+                      points: [
+                        '<strong>Secondary storage</strong>: Magnetic disk, <span class="cloze">Solid state drives (SSDs)</span> (most common for PCs & tablets), USB drives, Optical drives, Magnetic tape, Storage networks, Cloud computing services.',
+                        '<strong>Input devices</strong>: Keyboard, mouse, touch screen, etc.',
+                        '<strong>Output devices</strong>: Display screen, printers, audio output.'
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              id: 'ch5_3',
+              branch: 'rose',
+              zh: { title: '5.2 當代硬體趨勢 (1–5)', sub: 'Current Hardware Trends', preview: '行動 · BYOD · 虛擬化 · 雲端 · 邊緣' },
+              en: { title: '5.2 Current Hardware Trends', sub: 'Mobile, Cloud & Edge Era', preview: 'Mobile · BYOD · Cloud · Edge · Green IT' },
+              content: {
+                zh: {
+                  def: '當代企業硬體演進的五大趨勢：行動平台、IT 消費化/BYOD 與虛擬化、雲端運算、邊緣運算與綠色高效能運算。',
+                  points: ['本章最大考點區：特別留意第 14 頁講義 IaaS/SaaS 勘誤提醒！']
+                },
+                en: {
+                  def: 'Five major hardware trends reshaping enterprise IT: Mobile platform, BYOD & Virtualization, Cloud computing, Edge computing, and Green/High-performance computing.',
+                  points: ['High-frequency exam section: Pay close attention to the Slide 14 IaaS/SaaS trap alert!']
+                }
+              },
+              children: [
+                {
+                  id: 'ch5_3_1',
+                  zh: { title: '行動平台與迪士尼案例', sub: 'Mobile Platform & Disney', preview: '小螢幕 · 觸控 · 即時使用' },
+                  en: { title: 'Mobile Platform & Disney', sub: 'Spotlight on People', preview: 'Small screens · Touch · Real-time' },
+                  content: {
+                    zh: {
+                      def: '包含 Smartphones、Tablet computers、Car information systems、Wearable devices、E-book readers。',
+                      points: [
+                        '<strong>老師強調重點</strong>：企業必須針對 <span class="cloze">small screens（小螢幕）</span>、<span class="cloze">touch interactions（觸控互動）</span> 與 <span class="cloze">real-time use（即時使用）</span> 設計服務。'
+                      ],
+                      examples: '<strong>Disney Theme Parks 案例</strong>：透過 Play Disney Parks 等行動 App 支援園區營運、提升營運效率與決策品質，並全面革新遊客互動體驗。'
+                    },
+                    en: {
+                      def: 'Includes smartphones, tablet computers, car information systems, wearable devices, and e-book readers.',
+                      points: [
+                        '<strong>Key Point</strong>: Businesses must design services for <span class="cloze">small screens</span>, <span class="cloze">touch interactions</span>, and <span class="cloze">real-time use</span>.'
+                      ],
+                      examples: '<strong>Spotlight on People: Disney Theme Parks</strong>: Play Disney Parks mobile apps improve operational efficiency, decision making, and visitor engagement.'
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_3_2',
+                  zh: { title: 'IT 消費化、BYOD 與虛擬化', sub: 'BYOD & Virtualization', preview: '個人裝置辦公 · 一機多虛擬機' },
+                  en: { title: 'BYOD & Virtualization', sub: 'Consumerization & SDS', preview: 'Personal device · Many virtual servers' },
+                  content: {
+                    zh: {
+                      def: '消費性科技進入職場（Consumerization of IT）與實體資源邏輯切分（Virtualization）。',
+                      points: [
+                        '<strong><span class="cloze">BYOD (Bring Your Own Device)</span></strong>：員工帶個人裝置上班，迫使企業重新思考 IT 採購與管理方式。',
+                        '<strong><span class="cloze">Virtualization</span>（虛擬化）</strong>：含 Server virtualization 與 <span class="cloze">Software-defined storage (SDS)</span>。'
+                      ],
+                      examples: '<strong>老師口訣</strong>：<code>BYOD = personal device for work</code>；<code>Virtualization = <span class="cloze">one server, many virtual servers</span></code>。'
+                    },
+                    en: {
+                      def: 'Consumer technology entering enterprise workplaces and logical abstraction of physical hardware.',
+                      points: [
+                        '<strong>Consumerization of IT & <span class="cloze">BYOD</span></strong>: Forces businesses to rethink how they obtain and manage IT equipment and services.',
+                        '<strong><span class="cloze">Virtualization</span></strong>: Includes Server virtualization and <span class="cloze">Software-defined storage (SDS)</span>.'
+                      ],
+                      examples: '<strong>Key Formula</strong>: <code>BYOD = personal device for work</code>; <code>Virtualization = <span class="cloze">one server, many virtual servers</span></code>.'
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_3_3',
+                  zh: { title: '雲端運算與 AWS (Fig 5.4/5.5)', sub: 'Cloud Computing & Models', preview: '五大特徵 · IaaS/PaaS/SaaS · 公私混合雲' },
+                  en: { title: 'Cloud Computing & AWS', sub: 'Figures 5.4 & 5.5', preview: '5 Traits · IaaS/PaaS/SaaS · Hybrid' },
+                  content: {
+                    zh: {
+                      def: '<span class="cloze">Cloud computing</span>（又稱 <span class="cloze">Utility computing</span> / <span class="cloze">On-demand computing</span>）：透過網際網路提供共享的虛擬化運算、儲存與軟體資源池。',
+                      points: [
+                        '<strong>五大核心特徵</strong>：1. <span class="cloze">On-demand self-service</span> 2. <span class="cloze">Ubiquitous network access</span> 3. <span class="cloze">Location-independent resource pooling</span> 4. <span class="cloze">Rapid elasticity</span> 5. <span class="cloze">Measured service</span>。',
+                        '<strong>三大服務類型</strong>：<span class="cloze">IaaS</span>、<span class="cloze">PaaS</span>、<span class="cloze">SaaS</span>。',
+                        '<strong>三大部署模式</strong>：<span class="cloze">Public cloud</span>（AWS, Google Drive, Dropbox, Apple iCloud）、<span class="cloze">Private cloud</span>（專為單一組織營運）、<span class="cloze">Hybrid cloud</span>（核心留私有雲＋尖峰用公有雲）。'
+                      ],
+                      chart: '<strong>Figure 5.4 三層服務</strong>：Platform（Block Storage, Comm Networks, Identity Mgmt, Content Servers）、Software（Content/Enterprise/Collaboration/Process Mgmt）、Infrastructure（Computing/Network/Storage Mgmt）。<br><strong>Figure 5.5 AWS 九大服務</strong>：Computing, Networking, Content Delivery, Data storage, Database, Security, Management, Application services, Analytics。',
+                      examples: '<strong>老師銀行混合雲案例</strong>：客戶資料與核心銀行系統放 <span class="cloze">Private cloud</span>，大型行銷活動與網站尖峰流量用 <span class="cloze">Public cloud</span>。',
+                      warning: '【講義第 14 頁疑似勘誤！】投影片將「Google Drive, Gmail, Microsoft 365」誤植在 IaaS 後面！正確分類中它們全屬於 <strong><span class="cloze">SaaS（軟體即服務）</span></strong>，而 AWS EC2 / S3 / Azure VM 才是 <strong><span class="cloze">IaaS</span></strong>！'
+                    },
+                    en: {
+                      def: '<span class="cloze">Cloud computing</span> (also called <span class="cloze">utility</span> or <span class="cloze">on-demand computing</span>): Shared pool of virtualized computing, storage, and software resources delivered over the Internet.',
+                      points: [
+                        '<strong>5 Essential Characteristics</strong>: 1. <span class="cloze">On-demand self-service</span>, 2. <span class="cloze">Ubiquitous network access</span>, 3. <span class="cloze">Location-independent resource pooling</span>, 4. <span class="cloze">Rapid elasticity</span>, 5. <span class="cloze">Measured service</span>.',
+                        '<strong>3 Service Types</strong>: <span class="cloze">IaaS</span>, <span class="cloze">PaaS</span>, <span class="cloze">SaaS</span>.',
+                        '<strong>3 Deployment Models</strong>: <span class="cloze">Public cloud</span> (AWS, Google Drive, Dropbox, Apple iCloud), <span class="cloze">Private cloud</span> (operated solely for one org), <span class="cloze">Hybrid cloud</span> (core in private + peak/non-critical in public).'
+                      ],
+                      chart: '<strong>Figure 5.4 Layers</strong>: Platform (Block Storage, Comm Networks, Identity Mgmt, Content Servers), Software (Content/Enterprise/Collaboration/Process Mgmt), Infrastructure (Computing/Network/Storage Mgmt).<br><strong>Figure 5.5 AWS</strong>: Computing, Networking, Content Delivery, Data storage, Database, Security, Management, Application services, Analytics.',
+                      examples: '<strong>Bank Hybrid Cloud Example</strong>: Keeps customer data & core banking in a <span class="cloze">private cloud</span>, while using a <span class="cloze">public cloud</span> for marketing campaigns and peak event traffic.',
+                      warning: '<strong>Slide 14 Errata Alert!</strong> The PPT accidentally lists "Google Drive, Gmail, Microsoft 365" next to IaaS. In standard Laudon MIS definitions, they are <strong><span class="cloze">SaaS</span></strong>, whereas AWS EC2/S3 are <strong><span class="cloze">IaaS</span></strong>!'
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_3_4',
+                  zh: { title: '邊緣運算、綠色與高效能運算', sub: 'Edge, Green IT & Quantum', preview: '降延遲 · 環保 · 量子/奈米' },
+                  en: { title: 'Edge, Green IT & Quantum', sub: 'Next-Gen Hardware', preview: 'Low latency · Green IT · Quantum' },
+                  content: {
+                    zh: {
+                      def: '優化延遲、降低環境衝擊與突破算力極限的前沿硬體趨勢。',
+                      points: [
+                        '<strong><span class="cloze">Edge computing</span>（邊緣計算）</strong>：在網路邊緣靠近資料源處處理部分運算，降低延遲（<span class="cloze">reducing latency</span>）與網路流量。',
+                        '<strong><span class="cloze">Green computing (Green IT)</span></strong>：最小化對環境衝擊的實務與技術。',
+                        '<strong>高效能運算</strong>：<span class="cloze">Quantum computing</span>（量子運算）、<span class="cloze">Nanotechnology</span>（奈米技術）、高效能省電處理器。'
+                      ]
+                    },
+                    en: {
+                      def: 'Emerging hardware paradigms for low latency, sustainability, and extreme computing power.',
+                      points: [
+                        '<strong><span class="cloze">Edge computing</span></strong>: Processing data near the source at the network edge to optimize cloud systems by <span class="cloze">reducing latency</span> and network traffic.',
+                        '<strong><span class="cloze">Green computing (Green IT)</span></strong>: Practices and technologies for minimizing environmental impact.',
+                        '<strong>High-performance computing</strong>: <span class="cloze">Quantum computing</span>, <span class="cloze">Nanotechnology</span>, and high-performance power-saving processors.'
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              id: 'ch5_4',
+              branch: 'amber',
+              zh: { title: '5.3 電腦軟體與發展趨勢', sub: 'Software & Software Trends', preview: 'OS · 程式語言 · HTML5/SOA · Mashups' },
+              en: { title: '5.3 Software & Trends', sub: 'OS, Languages, Web & Mashups', preview: 'Fig 5.6/5.7 · SOA · Open-Source' },
+              content: {
+                zh: {
+                  def: '涵蓋系統軟體、應用軟體、網頁標準（HTML5/Web Services/SOA）以及開源、雲端與混搭趨勢。',
+                  points: ['必背：Figure 5.6 同心圓、XML/SOA、開源 AI 工具與 Mashups。']
+                },
+                en: {
+                  def: 'Covers system software, application software, web standards (HTML5/Web Services/SOA), and open-source/cloud/mashup trends.',
+                  points: ['Key exam items: Figure 5.6 layers, XML/SOA, open-source AI tools, and Mashups.']
+                }
+              },
+              children: [
+                {
+                  id: 'ch5_4_1',
+                  zh: { title: '系統軟體與作業系統 (Fig 5.6)', sub: 'Operating System Software', preview: 'Windows · Linux · Android/iOS' },
+                  en: { title: 'System Software & OS', sub: 'Figure 5.6 Concentric Layers', preview: 'Windows · Linux · Android/iOS' },
+                  content: {
+                    zh: {
+                      def: '<span class="cloze">Operating System</span> 管理與控制電腦活動及資源（具 GUI、Multitouch）。',
+                      points: [
+                        '<strong>PC & Server OS</strong>：Windows、Mac、UNIX、<span class="cloze">Linux</span>（open source）。',
+                        '<strong>Mobile OS</strong>：Chrome OS、Android、iOS。'
+                      ],
+                      chart: '<strong>Figure 5.6 同心圓（由內到外）</strong>：Hardware → <span class="cloze">System software</span>（OS、Language translators、Utility programs）→ <span class="cloze">Application software</span>（Programming languages、Apps、Software packages & services）→ Users。'
+                    },
+                    en: {
+                      def: '<span class="cloze">Operating System</span> is system software managing and controlling computer activities and resources (GUI, Multitouch).',
+                      points: [
+                        '<strong>PC & Server OS</strong>: Windows, Mac, UNIX, <span class="cloze">Linux</span> (open source).',
+                        '<strong>Mobile OS</strong>: Chrome OS, Android, iOS.'
+                      ],
+                      chart: '<strong>Figure 5.6 Layers (Inside-Out)</strong>: Hardware -> <span class="cloze">System software</span> (OS, Language translators, Utility programs) -> <span class="cloze">Application software</span> (Programming languages, Apps, Software packages & services) -> Users.'
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_4_2',
+                  zh: { title: '程式語言與桌面生產力工具', sub: 'Programming & Productivity', preview: 'Java/JVM · Python · JS/TS' },
+                  en: { title: 'Languages & Productivity', sub: 'Business & Modern Languages', preview: 'Java/JVM · Python · JS/TS' },
+                  content: {
+                    zh: {
+                      def: '商業系統開發語言與日常辦公生產力軟體。',
+                      points: [
+                        '<strong>商業語言</strong>：C、C++（物件導向）、Visual Basic（Windows）、<span class="cloze">Java</span>（網頁互動主力，仰賴 <span class="cloze">JVM</span>）。',
+                        '<strong>現代語言（老師補充）</strong>：<span class="cloze">Python</span>（AI/ML/資料分析）、<span class="cloze">JavaScript / TypeScript</span>（互動網頁）。',
+                        '<strong>桌面工具</strong>：Word processing、Spreadsheet、Data management、Presentation graphics、Software suites、Web browsers。'
+                      ]
+                    },
+                    en: {
+                      def: 'Programming languages for business systems and desktop productivity tools.',
+                      points: [
+                        '<strong>Business Languages</strong>: C, C++ (object-oriented), Visual Basic (Windows), <span class="cloze">Java</span> (leading web interactive env, relies on <span class="cloze">JVM</span>).',
+                        '<strong>Modern Languages</strong>: <span class="cloze">Python</span> (AI, ML, data analysis), <span class="cloze">JavaScript / TypeScript</span> (web apps & interactive sites).',
+                        '<strong>Desktop Tools</strong>: Word processing, Spreadsheets, Data management, Presentation graphics, Software suites, Web browsers.'
+                      ]
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_4_3',
+                  zh: { title: 'HTML5、Web Services 與 SOA', sub: 'Web Standards & Figure 5.7', preview: '無外掛多媒體 · XML · Dollar Rent-A-Car' },
+                  en: { title: 'HTML5, Web Services & SOA', sub: 'Figure 5.7 Dollar Rent-A-Car', preview: 'No-plugin media · XML · Reusable SOA' },
+                  content: {
+                    zh: {
+                      def: '現代網頁呈現與跨企業系統無縫整合的標準架構。',
+                      points: [
+                        '<strong>HTML / <span class="cloze">HTML5</span></strong>：HTML5 不需第三方外掛（<span class="cloze">without 3rd party plugins</span>）即可嵌入多媒體；JavaScript 負責互動。',
+                        '<strong><span class="cloze">Web Services</span></strong>：使用通用網頁標準交換資訊，基礎技術為 <strong><span class="cloze">XML</span></strong>。',
+                        '<strong><span class="cloze">SOA (Service-Oriented Architecture)</span></strong>：由獨立自足服務組成，開發者可重複組合再利用（reuse）。'
+                      ],
+                      chart: '<strong>Figure 5.7 Dollar Rent-A-Car</strong>：透過 Web Services 將內部 Legacy Reservation System 對接 Southwest Airlines、Tour Operators、Travel Reservation Systems 與未來夥伴。'
+                    },
+                    en: {
+                      def: 'Universal web standards and service architectures enabling cross-system integration.',
+                      points: [
+                        '<strong>HTML / <span class="cloze">HTML5</span></strong>: HTML5 embeds multimedia <span class="cloze">without 3rd party plugins</span>; JavaScript adds interactivity.',
+                        '<strong><span class="cloze">Web Services</span></strong>: Software components exchanging info via universal web standards; foundation = <strong><span class="cloze">XML</span></strong>.',
+                        '<strong><span class="cloze">SOA (Service-Oriented Architecture)</span></strong>: Self-contained services that developers can reuse in new combinations.'
+                      ],
+                      chart: '<strong>Figure 5.7 Dollar Rent-A-Car</strong>: Uses Web Services to link its Legacy Reservation System/Server to Southwest Airlines, Tour Operators, Travel Reservation Systems, and Future Business Partners.'
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_4_4',
+                  zh: { title: '軟體趨勢：開源、雲端與混搭', sub: 'Open-Source, SaaS & Mashups', preview: 'Ollama/Hugging Face · 外送 ETA' },
+                  en: { title: 'Software Trends', sub: 'Open-Source, SaaS & Mashups', preview: 'Ollama/Hugging Face · Delivery ETA' },
+                  content: {
+                    zh: {
+                      def: '現代軟體取得與整合開發的三大主流趨勢。',
+                      points: [
+                        '<strong>Open-source</strong>：Linux、Apache；AI 開源工具：<strong><span class="cloze">Ollama</span>、<span class="cloze">Hugging Face Transformers</span>、<span class="cloze">ComfyUI</span></strong>。',
+                        '<strong>Cloud-based</strong>：SaaS（Google Docs）、Mobile Apps。',
+                        '<strong><span class="cloze">Mashups</span>（混搭應用）</strong>：整合多個應用的功能與資料，創造全新客製化應用。'
+                      ],
+                      examples: '<strong>老師外送案例</strong>：外送 App 結合 Google Maps＋店家與外送員資料，即時顯示 <span class="cloze">ETA（Estimated Time of Arrival）</span>。'
+                    },
+                    en: {
+                      def: 'Three dominant trends in modern software acquisition and assembly.',
+                      points: [
+                        '<strong>Open-source software</strong>: Linux, Apache; AI tools: <strong><span class="cloze">Ollama</span>, <span class="cloze">Hugging Face Transformers</span>, <span class="cloze">ComfyUI</span></strong>.',
+                        '<strong>Cloud-based software</strong>: SaaS (Google Docs), Mobile Apps.',
+                        '<strong><span class="cloze">Mashups</span></strong>: Integrates functionality and data from multiple applications to create a new customized application.'
+                      ],
+                      examples: '<strong>Delivery App Example</strong>: Combines Google Maps + store and driver data to show <span class="cloze">ETAs (Estimated Time of Arrival)</span>.'
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              id: 'ch5_5',
+              branch: 'sky',
+              zh: { title: '5.4 硬體與軟體管理議題', sub: 'Management Issues', preview: '容量規劃 · TCO 模型 · SLA · MDM · 在地化' },
+              en: { title: '5.4 Managing Hardware & Software', sub: 'Capacity, TCO, MDM & Localization', preview: 'Scalability · TCO Formula · SLAs' },
+              content: {
+                zh: {
+                  def: '企業管理 IT 基礎設施必須解決的五大實務挑戰。',
+                  points: ['必考公式：TCO 總持有成本＝直接＋間接＋隱藏；降本三招＝雲端、集中化、標準化。']
+                },
+                en: {
+                  def: 'Five principal management issues for enterprise IT infrastructure.',
+                  points: ['Must-know formula: TCO = Direct + Indirect + Hidden costs; reduced via Cloud, Centralization, Standardization.']
+                }
+              },
+              children: [
+                {
+                  id: 'ch5_5_1',
+                  zh: { title: '容量規劃與可擴充性', sub: 'Capacity Planning & Scalability', preview: '預測飽和 · 不當機擴展' },
+                  en: { title: 'Capacity Planning & Scalability', sub: 'Growth & Peak Readiness', preview: 'Predict saturation · Expand smoothly' },
+                  content: {
+                    zh: {
+                      def: '確保系統算力能因應業務成長與尖峰負載。',
+                      points: [
+                        '<strong><span class="cloze">Capacity planning</span></strong>：預測硬體何時飽和（saturated）；考量最大使用者數、現有/未來軟體衝擊、效能指標。',
+                        '<strong><span class="cloze">Scalability</span>（可擴充性）</strong>：系統在不當機（without breaking down）下擴展服務大量使用者的能力。'
+                      ]
+                    },
+                    en: {
+                      def: 'Ensuring IT infrastructure handles current and future demand without failure.',
+                      points: [
+                        '<strong><span class="cloze">Capacity planning</span></strong>: Predicting when hardware will become saturated. Factors: max users, current/future software impact, performance measures.',
+                        '<strong><span class="cloze">Scalability</span></strong>: Ability of a system to expand to serve a large number of users without breaking down.'
+                      ]
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_5_2',
+                  zh: { title: '總持有成本模型 (TCO)', sub: 'Total Cost of Ownership', preview: '直接 + 間接 + 隱藏 · 降本三招' },
+                  en: { title: 'Total Cost of Ownership (TCO)', sub: 'Direct, Indirect & Hidden Costs', preview: 'Cloud · Centralize · Standardize' },
+                  content: {
+                    zh: {
+                      def: '衡量擁有特定科技的真實總成本。',
+                      chart: '<strong>必考公式</strong>：<code><span class="cloze">TCO = Direct costs + Indirect costs + Hidden costs</span></code>',
+                      points: [
+                        '<strong>Direct</strong>：硬軟體採購成本。',
+                        '<strong>Indirect</strong>：持續管理費用、水電、租金。',
+                        '<strong>Hidden</strong>：技術支援人力、系統停機損失（<span class="cloze">downtime</span>）。',
+                        '<strong>降低 TCO 三招</strong>：<span class="cloze">雲端服務</span>、<span class="cloze">提高集中化</span>、<span class="cloze">硬軟體標準化</span>。'
+                      ]
+                    },
+                    en: {
+                      def: 'Analyzes direct, indirect, and hidden costs to determine the actual cost of owning technology.',
+                      chart: '<strong>Key Formula</strong>: <code><span class="cloze">TCO = Direct costs + Indirect costs + Hidden costs</span></code>',
+                      points: [
+                        '<strong>Direct costs</strong>: Hardware and software purchase costs.',
+                        '<strong>Indirect costs</strong>: Ongoing administration, utilities, rent.',
+                        '<strong>Hidden costs</strong>: Support staff, <span class="cloze">downtime</span>, etc.',
+                        '<strong>Reduced via</strong>: <span class="cloze">Cloud services</span>, <span class="cloze">increased centralization</span>, and <span class="cloze">standardization</span>.'
+                      ]
+                    }
+                  }
+                },
+                {
+                  id: 'ch5_5_3',
+                  zh: { title: '委外、MDM 與軟體在地化', sub: 'Providers, MDM & Localization', preview: 'SLAs · 行動安全 · 文化流程增 TCO' },
+                  en: { title: 'Providers, MDM & Localization', sub: 'Outsourcing, Mobile & Global IT', preview: 'SLAs · MDM Security · Adds to TCO' },
+                  content: {
+                    zh: {
+                      def: '外部服務契約、行動裝置安全與跨國軟體在地化管理。',
+                      points: [
+                        '<strong>Service Providers</strong>：委外（Web hosting、離岸軟體委外、<span class="cloze">SLAs 服務水準協議</span>）；雲端服務（適合小預算，按小時/按次計費）。',
+                        '<strong>Mobile Platforms</strong>：需管理裝置費用、網路設定、安全與遺失風險 → 採用 <strong><span class="cloze">MDM (Mobile Device Management)</span></strong>。',
+                        '<strong>Software Localization</strong>：含在地語言介面、複雜介面、文化與商業流程差異 → 均會<strong>增加 <span class="cloze">TCO</span></strong>。'
+                      ]
+                    },
+                    en: {
+                      def: 'Managing external vendors, enterprise mobile devices, and global software adaptation.',
+                      points: [
+                        '<strong>Technology Service Providers</strong>: Outsourcing (web hosting, offshore software outsourcing, <span class="cloze">SLAs</span>); Cloud services (appealing to smaller IT budgets, per-hour/per-use pricing).',
+                        '<strong>Managing Mobile Platforms</strong>: Balances productivity gains vs. device costs, security, and stolen devices -> use <strong><span class="cloze">MDM (Mobile Device Management)</span></strong> software.',
+                        '<strong>Software Localization</strong>: Local language interfaces, complex interfaces, cultural & business process differences -> <strong>adds to <span class="cloze">TCO</span></strong>.'
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+
+      /* =====================================================================
+         CHAPTER 9: Enterprise Applications
+         ===================================================================== */
+      ch9: {
+        name: { zh: 'Ch.9 企業應用系統 (ERP, SCM, CRM)', en: 'Ch.9 Enterprise Applications (ERP, SCM, CRM)' },
+        root: {
+          id: 'ch9_root',
+          zh: { title: 'Ch.9 企業應用系統', sub: 'Enterprise Applications', preview: '9.1 ERP · 9.2 SCM · 9.3 CRM · 9.4 挑戰與趨勢' },
+          en: { title: 'Ch.9 Enterprise Applications', sub: 'Operational Excellence & Intimacy', preview: '9.1 ERP · 9.2 SCM · 9.3 CRM · 9.4 Next-Gen' },
+          content: {
+            zh: {
+              def: '本章探討企業如何透過 <span class="cloze">ERP</span>、<span class="cloze">SCM</span> 與 <span class="cloze">CRM</span> 三大核心系統，達成卓越營運（Operational Excellence）與顧客親密（Customer Intimacy）。',
+              points: [
+                '<strong>9.1</strong> 企業系統（ERP）如何協助達成卓越營運。',
+                '<strong>9.2</strong> 供應鏈管理（SCM）如何協調規劃、生產與物流。',
+                '<strong>9.3</strong> 顧客關係管理（CRM）如何達成顧客親密。',
+                '<strong>9.4</strong> 企業應用的導入挑戰與次世代技術（雲端、Social CRM、BI）。'
+              ]
+            },
+            en: {
+              def: 'Explains how <span class="cloze">ERP</span>, <span class="cloze">SCM</span>, and <span class="cloze">CRM</span> systems help firms achieve operational excellence and customer intimacy.',
+              points: [
+                '<strong>9.1</strong> How enterprise systems (ERP) help achieve operational excellence.',
+                '<strong>9.2</strong> How SCM systems coordinate planning, production, and logistics.',
+                '<strong>9.3</strong> How CRM systems help firms achieve customer intimacy.',
+                '<strong>9.4</strong> Challenges of enterprise applications and next-gen technologies (Cloud, Social CRM, BI).'
+              ]
+            }
+          },
+          children: [
+            {
+              id: 'ch9_1',
+              branch: 'indigo',
+              zh: { title: '9.1 企業系統 (ERP)', sub: 'Enterprise Systems', preview: 'Fig 9.1 中央資料庫 · 最佳實務 · 3 步驟' },
+              en: { title: '9.1 Enterprise Systems (ERP)', sub: 'Central Database & Best Practices', preview: 'Fig 9.1 · 4 Core Areas · 3 Steps' },
+              content: {
+                zh: {
+                  def: '整合企業內部四大部門流程與資料的單一中樞系統。',
+                  points: ['核心：一套整合模組＋共用中央資料庫（單一流程輸入即時共享）。']
+                },
+                en: {
+                  def: 'Integrated software modules + a single common central database for internal business activities.',
+                  points: ['Info entered in one process is immediately available for all other processes.']
+                }
+              },
+              children: [
+                {
+                  id: 'ch9_1_1',
+                  zh: { title: '中央資料庫與四大部門 (Fig 9.1)', sub: 'Centralized Database', preview: '財會 · 銷行 · 製造 · 人資' },
+                  en: { title: 'Central Database (Fig 9.1)', sub: '4 Integrated Functional Areas', preview: 'Finance · Sales · Mfg · HR' },
+                  content: {
+                    zh: {
+                      def: '又稱 <span class="cloze">ERP（Enterprise Resource Planning）</span>，由整合式軟體模組與<span class="cloze">共用中央資料庫</span>構成。',
+                      chart: '<strong>Figure 9.1 四大部門資料</strong>：<ul><li><strong>Finance & Accounting</strong>：Cash, A/R, Customer credit, Revenue</li><li><strong>Sales & Marketing</strong>：Orders, Forecasts, Returns, Price changes</li><li><strong>Manufacturing & Production</strong>：Materials, Schedules, Shipment dates, Capacity, Purchases</li><li><strong>Human Resources</strong>：Hours worked, Labor cost, Job skills</li></ul>',
+                      examples: '<strong>補充圖（ERP 蜂巢/Deskera）</strong>：延伸涵蓋 POS、BPM、電子簽核、EIP、BI、Big Data、IoT、資產/專案/服務管理。'
+                    },
+                    en: {
+                      def: 'Also known as <span class="cloze">ERP (Enterprise Resource Planning)</span>: suite of integrated software modules + <span class="cloze">common central database</span>.',
+                      chart: '<strong>Figure 9.1 Core Areas</strong>:<ul><li><strong>Finance & Accounting</strong>: Cash on hand, A/R, Customer credit, Revenue</li><li><strong>Sales & Marketing</strong>: Orders, Sales forecasts, Return requests, Price changes</li><li><strong>Manufacturing & Production</strong>: Materials, Schedules, Shipment dates, Capacity, Purchases</li><li><strong>Human Resources</strong>: Hours worked, Labor cost, Job skills</li></ul>',
+                      examples: '<strong>Extended ERP Functionalities</strong>: POS, BPM, Flow, EIP, BI, Big Data Analytics, IoT, Asset/Project/Service Management.'
+                    }
+                  }
+                },
+                {
+                  id: 'ch9_1_2',
+                  zh: { title: '導入三步驟與商業價值', sub: 'Implementation & Business Value', preview: 'Best practices · 設定表客製化' },
+                  en: { title: 'Implementation & Value', sub: 'Best Practices & Config Tables', preview: '3 Steps · Operational Efficiency' },
+                  content: {
+                    zh: {
+                      def: '企業軟體建置於數千個反映「<span class="cloze">最佳實務（best practices）</span>」的預定義商業流程之上。',
+                      points: [
+                        '<strong>導入三步驟</strong>：1. <span class="cloze">Select functions</span> 2. <span class="cloze">Map business processes</span> to software 3. Use <span class="cloze">configuration tables</span> for customizing。',
+                        '<strong>商業價值</strong>：提升營運效率、提供全公司決策資訊、快速回應顧客請求、內建分析工具評估組織績效。'
+                      ]
+                    },
+                    en: {
+                      def: 'Built around thousands of predefined business processes reflecting <span class="cloze">best practices</span>.',
+                      points: [
+                        '<strong>3 Implementation Steps</strong>: 1. <span class="cloze">Select functions</span>, 2. <span class="cloze">Map business processes</span> to software processes, 3. Use <span class="cloze">configuration tables</span> for customizing.',
+                        '<strong>Business Value</strong>: Increase operational efficiency, firm-wide decision support, rapid customer responses, analytical tools for overall performance.'
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              id: 'ch9_2',
+              branch: 'emerald',
+              zh: { title: '9.2 供應鏈管理系統 (SCM)', sub: 'Supply Chain Management', preview: 'Nike · 牛鞭效應 · Push/Pull · 75%' },
+              en: { title: '9.2 Supply Chain Mgmt (SCM)', sub: 'Planning, Production & Logistics', preview: 'Nike · Bullwhip · Push/Pull · 75%' },
+              content: {
+                zh: {
+                  def: '協調上游供應商、內部製造與下游經銷零售的採購、生產與物流網路。',
+                  points: ['必背數據：供應鏈總成本最高可佔企業營運預算的 75%！']
+                },
+                en: {
+                  def: 'Network of organizations and processes for procuring materials, transforming into products, and distributing.',
+                  points: ['Key stat: Total supply chain costs can reach 75% of a firm’s operating budget!']
+                }
+              },
+              children: [
+                {
+                  id: 'ch9_2_1',
+                  zh: { title: '供應鏈結構、JIT 與牛鞭效應', sub: 'Figures 9.2 & 9.3 (Nike)', preview: '上中下游 · Safety Stock · Bullwhip' },
+                  en: { title: 'Structure, JIT & Bullwhip', sub: 'Figures 9.2 & 9.3 (Nike)', preview: 'Up/Downstream · Safety Stock' },
+                  content: {
+                    zh: {
+                      def: '分為 <span class="cloze">Upstream（上游 Tier 1–3）</span>、<span class="cloze">Internal（內部）</span>、<span class="cloze">Downstream（下游經銷/零售/顧客）</span>。',
+                      points: [
+                        '<strong><span class="cloze">Just-in-time (JIT)</span></strong>：零組件按需送達、成品離線即出貨。',
+                        '<strong><span class="cloze">Safety stock</span>（安全庫存）</strong>：緩衝供應鏈缺乏彈性的庫存。',
+                        '<strong><span class="cloze">Bullwhip effect</span>（牛鞭效應，Fig 9.3）</strong>：需求資訊往上游傳遞時層層扭曲放大。'
+                      ],
+                      examples: '<strong>搶購實例（Exercise #1）</strong>：颱風前泡麵、瓶裝水、口罩、演唱會周邊、新 iPhone、限量玩具、手搖飲促銷。'
+                    },
+                    en: {
+                      def: '3 parts: <span class="cloze">Upstream</span> (Tier 1–3 / contract suppliers), <span class="cloze">Internal</span>, and <span class="cloze">Downstream</span> (Distributor -> Retailer -> Customer).',
+                      points: [
+                        '<strong><span class="cloze">Just-in-time (JIT)</span></strong>: Components arrive as needed; finished goods shipped immediately.',
+                        '<strong><span class="cloze">Safety stock</span></strong>: Buffer for lack of flexibility in supply chain.',
+                        '<strong><span class="cloze">Bullwhip effect</span> (Fig 9.3)</strong>: Demand info gets distorted and amplified moving upstream.'
+                      ],
+                      examples: '<strong>Class Examples</strong>: Typhoon instant noodles, bottled water, masks, concert goods, new iPhone, limited toys, bubble tea promos.'
+                    }
+                  }
+                },
+                {
+                  id: 'ch9_2_2',
+                  zh: { title: 'SCM 軟體與 Push vs Pull 模型', sub: 'Planning/Execution & Fig 9.4/9.5', preview: '預測生產 vs 需求驅動 · 75% 預算' },
+                  en: { title: 'SCM Software & Push vs. Pull', sub: 'Figures 9.4 & 9.5', preview: 'Forecast vs Demand-Driven · 75%' },
+                  content: {
+                    zh: {
+                      def: 'SCM 軟體分為「規劃」與「執行」兩大類；網際網路更推動供應鏈從推式轉向拉式、從循序轉向同步並行。',
+                      points: [
+                        '<strong><span class="cloze">Supply chain planning</span></strong>：建模、需求規劃、最佳化採購製造、設定庫存與運輸模式。',
+                        '<strong><span class="cloze">Supply chain execution</span></strong>：管理產品在配送中心與倉庫間的實體流動。',
+                        '<strong><span class="cloze">Push-based</span>（build-to-stock 預測生產）</strong> vs. <strong><span class="cloze">Pull-based</span>（demand-driven 顧客訂單觸發）</strong>。',
+                        '<strong>演進</strong>：Sequential → <span class="cloze">Concurrent</span> 同步並行供應鏈（Fig 9.5）。'
+                      ],
+                      examples: '<strong>必背數據</strong>：總供應鏈成本最高可佔營運預算 <strong><span class="cloze">75%</span></strong>！SCM 價值：供需匹配、降庫存、改善交貨、加速上市、增營收。'
+                    },
+                    en: {
+                      def: 'SCM splits into planning vs. execution software; the Internet shifts chains from push to pull and sequential to concurrent.',
+                      points: [
+                        '<strong><span class="cloze">Supply chain planning systems</span></strong>: Model supply chain, demand planning, optimize sourcing/mfg, set inventory & transport modes.',
+                        '<strong><span class="cloze">Supply chain execution systems</span></strong>: Manage physical flow of products through distribution centers and warehouses.',
+                        '<strong><span class="cloze">Push-based</span> (build-to-stock)</strong> vs. <strong><span class="cloze">Pull-based</span> (demand-driven)</strong> (Fig 9.4).',
+                        '<strong>Shift</strong>: Sequential -> <span class="cloze">Concurrent</span> supply chains (Fig 9.5).'
+                      ],
+                      examples: '<strong>Key Stat</strong>: Total supply chain costs can be <strong><span class="cloze">75%</span></strong> of operating budget. Value: match supply/demand, reduce inventory, speed time to market.'
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              id: 'ch9_3',
+              branch: 'rose',
+              zh: { title: '9.3 顧客關係管理 (CRM)', sub: 'Customer Relationship Mgmt', preview: 'SFA · PRM/ERM · 作業 vs 分析 · Churn' },
+              en: { title: '9.3 Customer Relationship (CRM)', sub: 'Single Enterprise View', preview: 'SFA · PRM/ERM · CLTV · Churn Rate' },
+              content: {
+                zh: {
+                  def: '整合全企業接觸點資料，提供「<span class="cloze">單一企業顧客視角（single enterprise view）</span>」（Fig 9.6）。',
+                  points: ['重點：SFA、PRM vs ERM 防雷、Operational vs Analytical CRM、CLTV 與 Churn Rate。']
+                },
+                en: {
+                  def: 'Captures, integrates, analyzes, and distributes customer data across all touch points for a <span class="cloze">single enterprise view</span> (Fig 9.6).',
+                  points: ['Focus on SFA, PRM vs. ERM trap, Operational vs. Analytical CRM, CLTV, and Churn Rate.']
+                }
+              },
+              children: [
+                {
+                  id: 'ch9_3_1',
+                  zh: { title: 'CRM 模組、PRM 與 ERM', sub: 'Figures 9.7, 9.8 & 9.9', preview: 'SFA · 客服 · 行銷 · 夥伴/員工管理' },
+                  en: { title: 'CRM Modules, PRM & ERM', sub: 'Figures 9.7, 9.8 & 9.9', preview: 'SFA · Service · Marketing · PRM/ERM' },
+                  content: {
+                    zh: {
+                      def: '企業級 CRM 包含三大核心模組與兩大延伸模組。',
+                      points: [
+                        '<strong><span class="cloze">SFA (Sales Force Automation)</span></strong>：潛客/聯絡資訊、報價單生成。',
+                        '<strong>Customer Service</strong>：管理客服請求、網路自助服務。',
+                        '<strong>Marketing</strong>：直效行銷追蹤、交叉銷售（<span class="cloze">Cross-selling</span>）。',
+                        '<strong><span class="cloze">PRM</span>（夥伴關係管理）</strong>：整合夥伴定價、促銷、訂單與績效評估。',
+                        '<strong><span class="cloze">ERM</span>（員工關係管理）</strong>：目標設定、績效薪酬、員工培訓。'
+                      ],
+                      chart: '<strong>Fig 9.7 回應率</strong>：Telephone <strong><span class="cloze">30.8%</span></strong>、Direct Mail <strong><span class="cloze">29.2%</span></strong>、Email 17.3%、Web 16.0%、Social Media 6.7%。<br><strong>Fig 9.9 忠誠度流程</strong>：收請求 → 查資料庫 → 評分 → 高價值高忠誠給專屬優惠，否則派最佳客服。',
+                      warning: '切勿混淆 <strong><span class="cloze">ERM</span>（內部員工關係管理）</strong>、<strong><span class="cloze">PRM</span>（外部商業夥伴管理）</strong> 與 <strong>ERP</strong>！'
+                    },
+                    en: {
+                      def: 'Comprehensive CRM packages cover 3 core modules plus 2 extended modules.',
+                      points: [
+                        '<strong><span class="cloze">SFA (Sales Force Automation)</span></strong>: Prospects, contacts, sales quote generation.',
+                        '<strong>Customer Service</strong>: Assign/manage service requests, web-based self-service.',
+                        '<strong>Marketing</strong>: Direct-marketing tracking, <span class="cloze">Cross-selling</span>.',
+                        '<strong><span class="cloze">PRM</span> (Partner Relationship Mgmt)</strong>: Lead gen, pricing, promos, order config, assess partner performance.',
+                        '<strong><span class="cloze">ERM</span> (Employee Relationship Mgmt)</strong>: Objectives, performance mgmt, performance-based compensation, training.'
+                      ],
+                      chart: '<strong>Fig 9.7 Campaign Responses</strong>: Telephone <strong><span class="cloze">30.8%</span></strong>, Direct Mail <strong><span class="cloze">29.2%</span></strong>, Email 17.3%, Web 16.0%, Social Media 6.7%.<br><strong>Fig 9.9 Loyalty Map</strong>: Receive request -> Obtain info -> Score customer -> High value/loyalty? -> Special offers vs. Route to best agent.',
+                      warning: 'Do NOT confuse <strong><span class="cloze">ERM</span> (internal employees)</strong> with <strong><span class="cloze">PRM</span> (external partners)</strong> or <strong>ERP</strong>!'
+                    }
+                  }
+                },
+                {
+                  id: 'ch9_3_2',
+                  zh: { title: '作業型 vs 分析型 CRM 與流失率', sub: 'Operational, Analytical & Churn', preview: 'Fig 9.10 · OLAP · CLTV · Churn Rate' },
+                  en: { title: 'Operational vs. Analytical CRM', sub: 'Figure 9.10 · CLTV & Churn Rate', preview: 'Front-office vs Data Warehouse' },
+                  content: {
+                    zh: {
+                      def: '依前台互動與後台資料分析區分兩大 CRM 類型。',
+                      points: [
+                        '<strong><span class="cloze">Operational CRM</span></strong>：面向顧客前台（SFA、客服中心、行銷自動化）。',
+                        '<strong><span class="cloze">Analytical CRM</span>（Fig 9.10）</strong>：資料倉儲＋<span class="cloze">OLAP</span> / <span class="cloze">Data mining</span>，計算 <strong><span class="cloze">CLTV（顧客終身價值）</span></strong>、市場區隔與流失率。',
+                        '<strong><span class="cloze">Churn rate</span>（顧客流失率）</strong>：停止使用或購買的顧客數，衡量顧客群成長或萎縮。'
+                      ]
+                    },
+                    en: {
+                      def: 'Distinguishes customer-facing front-office apps from back-office data analysis.',
+                      points: [
+                        '<strong><span class="cloze">Operational CRM</span></strong>: Customer-facing apps (SFA, call center, marketing automation).',
+                        '<strong><span class="cloze">Analytical CRM</span> (Fig 9.10)</strong>: Data warehouses + <span class="cloze">OLAP</span> & <span class="cloze">data mining</span> -> calculates <strong><span class="cloze">CLTV (Customer Lifetime Value)</span></strong>, segments, churn.',
+                        '<strong><span class="cloze">Churn rate</span></strong>: Number of customers who stop using or purchasing (growth/decline indicator).'
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              id: 'ch9_4',
+              branch: 'amber',
+              zh: { title: '9.4 企業應用挑戰與次世代趨勢', sub: 'Challenges & Next-Gen Apps', preview: '高成本/鎖定 · Social CRM · BI/AI' },
+              en: { title: '9.4 Challenges & Next-Gen Apps', sub: 'Lock-in, Social CRM & BI', preview: 'Cost overruns · Social CRM · AI/ML' },
+              content: {
+                zh: {
+                  def: '導入企業系統的高風險與雲端、社群、BI 的最新演進。',
+                  points: [
+                    '<strong>六大挑戰</strong>：昂貴/超支（<span class="cloze">cost overruns</span>）與開發期長、技術變革、流程變革、組織學習變革、轉換成本與廠商鎖定（<span class="cloze">vendor lock-in</span>）、資料標準化與清洗（<span class="cloze">data cleansing</span>）。',
+                    '<strong>次世代應用</strong>：Web-enabled、雲端化、行動化、中小企業版（SMB）。',
+                    '<strong><span class="cloze">Social CRM</span></strong>：監控與分析社群動態、管理社群活動（課堂演練：IG/Threads 負評救火）。',
+                    '<strong>BI 整合</strong>：彈性報表、<span class="cloze">ad hoc analysis</span>、<span class="cloze">"what-if" scenarios</span>、數位儀表板、資料視覺化、AI/ML。'
+                  ]
+                },
+                en: {
+                  def: 'High-risk implementation challenges and modern evolution toward Cloud, Social CRM, and BI.',
+                  points: [
+                    '<strong>6 Challenges</strong>: Expensive (<span class="cloze">cost overruns</span>, long dev times), tech changes, business process changes, org learning changes, switching costs & <span class="cloze">vendor lock-in</span>, data standardization & <span class="cloze">cleansing</span>.',
+                    '<strong>Next-Gen Suites</strong>: Flexible, web-enabled, cloud-based, mobile-integrated, SMB versions.',
+                    '<strong><span class="cloze">Social CRM</span></strong>: Social network tech, social media monitoring/analytics, social campaigns (Class exercise: IG/Threads firefighting).',
+                    '<strong>BI in Enterprise Apps</strong>: Flexible reporting, <span class="cloze">ad hoc analysis</span>, <span class="cloze">"what-if" scenarios</span>, digital dashboards, data visualization, AI/ML.'
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+
+      /* =====================================================================
+         CHAPTER 10: E-commerce
+         ===================================================================== */
+      ch10: {
+        name: { zh: 'Ch.10 電子商務：數位市場與數位商品', en: 'Ch.10 E-commerce: Digital Markets & Goods' },
+        root: {
+          id: 'ch10_root',
+          zh: { title: 'Ch.10 電子商務', sub: 'Digital Markets & Digital Goods', preview: '10.1 特徵 · 10.2 模式 · 10.3 行銷 · 10.4 B2B · 10.5 行動' },
+          en: { title: 'Ch.10 E-commerce', sub: 'Digital Markets & Digital Goods', preview: '10.1 Features · 10.2 Models · 10.3 Mktg · 10.4 B2B · 10.5 M-com' },
+          content: {
+            zh: {
+              def: '涵蓋電商八大特徵、數位市場與數位商品、七大商業模式與六大營收模式、行為鎖定與社群行銷、B2B 電商、行動商務與電商版圖建置。',
+              points: [
+                '<strong>10.1</strong> 電商、數位市場與數位商品的獨特特徵。',
+                '<strong>10.2</strong> 比較主要電商商業模式與營收模式。',
+                '<strong>10.3</strong> 電商如何改造行銷與社群電商。',
+                '<strong>10.4</strong> B2B 電商（EDI、私有網路、市集、交易所）。',
+                '<strong>10.5 & 10.6</strong> 行動商務（LBS、行動支付）與建立電商版圖。'
+              ]
+            },
+            en: {
+              def: 'Covers the 8 unique features of e-commerce, digital markets & goods, business & revenue models, behavioral targeting & social e-commerce, B2B, m-commerce, and building an e-commerce presence.',
+              points: [
+                '<strong>10.1</strong> Unique features of e-commerce, digital markets, and digital goods.',
+                '<strong>10.2</strong> Principal e-commerce business and revenue models.',
+                '<strong>10.3</strong> How e-commerce has transformed marketing.',
+                '<strong>10.4</strong> How e-commerce has affected B2B transactions.',
+                '<strong>10.5 & 10.6</strong> M-commerce (LBS, payments) and building an e-commerce presence.'
+              ]
+            }
+          },
+          children: [
+            {
+              id: 'ch10_1',
+              branch: 'indigo',
+              zh: { title: '10.1 電商特徵、數位市場與商品', sub: '8 Features, Markets & Goods', preview: 'SoLoMo · 毛衣 $48.50→$20.45 · 行銷不變' },
+              en: { title: '10.1 Features, Markets & Goods', sub: 'SoLoMo & Disintermediation', preview: '8 Features · $48.50→$20.45 · Digital Goods' },
+              content: {
+                zh: {
+                  def: '電商始於 <strong><span class="cloze">1995 年</span></strong>，年成長 <strong><span class="cloze">12%–15%</span></strong>（Fig 10.1 2025 逼近 $1,500B），當今趨勢為 <strong><span class="cloze">Social, Local, Mobile</span></strong>。',
+                  points: [
+                    '<strong>八大特徵</strong>：1. <span class="cloze">Ubiquity</span> 2. <span class="cloze">Global reach</span> 3. <span class="cloze">Universal standards</span> 4. <span class="cloze">Media richness</span> 5. <span class="cloze">Interactivity</span> 6. <span class="cloze">Information density</span>（促成價格歧視） 7. <span class="cloze">Personalization/customization</span> 8. <span class="cloze">Social technology</span>。',
+                    '<strong>數位市場</strong>：資訊不對稱降低、菜單/搜尋/交易成本降、動態定價、延遲滿足（<span class="cloze">Delayed gratification</span>）、<strong><span class="cloze">Disintermediation</span>（去中介化）</strong>。',
+                    '<strong>數位商品</strong>：第一單位成本 ≈ 全部成本；網路配送成本極低；定價高度彈性。'
+                  ],
+                  chart: '<strong>Figure 10.2 去中介化毛衣售價</strong>：傳統通路 <strong><span class="cloze">$48.50</span></strong> → 去經銷商 <strong><span class="cloze">$40.34</span></strong> → 製造商直銷 DTC <strong><span class="cloze">$20.45</span></strong>。',
+                  warning: '選擇題必考陷阱：數位商品的配送成本趨近於零，但<strong><span class="cloze">行銷成本維持不變（Marketing costs remain the same）</span></strong>！'
+                },
+                en: {
+                  def: 'E-commerce began in <strong><span class="cloze">1995</span></strong>, growing <strong><span class="cloze">12–15%/year</span></strong> (Fig 10.1 approaching ~$1,500B by 2025). Today: <strong><span class="cloze">Social, Local, Mobile</span></strong>.',
+                  points: [
+                    '<strong>8 Unique Features</strong>: 1. <span class="cloze">Ubiquity</span>, 2. <span class="cloze">Global reach</span>, 3. <span class="cloze">Universal standards</span>, 4. <span class="cloze">Media richness</span>, 5. <span class="cloze">Interactivity</span>, 6. <span class="cloze">Information density</span> (price discrimination), 7. <span class="cloze">Personalization/customization</span>, 8. <span class="cloze">Social technology</span>.',
+                    '<strong>Digital Markets</strong>: Reduced info asymmetry, lower menu/search/transaction costs, dynamic pricing, <span class="cloze">delayed gratification</span>, <strong><span class="cloze">Disintermediation</span></strong>.',
+                    '<strong>Digital Goods</strong>: First-unit cost ≈ entire cost; Internet delivery cost near zero; highly variable pricing.'
+                  ],
+                  chart: '<strong>Figure 10.2 Sweater Price (Disintermediation)</strong>: Traditional <strong><span class="cloze">$48.50</span></strong> -> No Distributor <strong><span class="cloze">$40.34</span></strong> -> Direct-to-Consumer (DTC) <strong><span class="cloze">$20.45</span></strong>.',
+                  warning: 'Exam Trap: For digital goods, delivery/marginal costs drop near zero, but <strong><span class="cloze">marketing costs remain the same</span></strong>!'
+                }
+              }
+            },
+            {
+              id: 'ch10_2',
+              branch: 'emerald',
+              zh: { title: '10.2 電商類型、商業與營收模式', sub: 'Types, Business & Revenue', preview: 'B2C/B2B/C2C · 7 商業 · 6 營收' },
+              en: { title: '10.2 Types, Business & Revenue', sub: '7 Business & 6 Revenue Models', preview: 'B2C/B2B/C2C · Freemium · Affiliate' },
+              content: {
+                zh: {
+                  def: '三大類型：B2C（Amazon, Momo）、B2B（Alibaba, Grainger）、C2C（eBay, Shopee）；平台分類：M-commerce。',
+                  points: [
+                    '<strong>7 大商業模式</strong>：1. <span class="cloze">E-tailer</span> 2. <span class="cloze">Transaction broker</span> 3. <span class="cloze">Market creator</span> 4. <span class="cloze">Content provider</span> 5. <span class="cloze">Service provider</span> 6. <span class="cloze">Community provider</span> 7. <span class="cloze">Portal</span>。',
+                    '<strong>6 大營收模式</strong>：1. <span class="cloze">Advertising</span> (IG/YT) 2. <span class="cloze">Sales</span> (Shopee/Amazon) 3. <span class="cloze">Subscription</span> (Netflix/Spotify) 4. <span class="cloze">Free/Freemium</span> (LINE 貼圖) 5. <span class="cloze">Transaction fee</span> (Shopee 抽成) 6. <span class="cloze">Affiliate</span> (YouTuber 導購抽佣)。'
+                  ]
+                },
+                en: {
+                  def: '3 Major Types: B2C (Amazon, Momo), B2B (Alibaba, Grainger), C2C (eBay, Shopee); Platform-based: M-commerce.',
+                  points: [
+                    '<strong>7 Business Models</strong>: 1. <span class="cloze">E-tailer</span>, 2. <span class="cloze">Transaction broker</span>, 3. <span class="cloze">Market creator</span>, 4. <span class="cloze">Content provider</span>, 5. <span class="cloze">Service provider</span>, 6. <span class="cloze">Community provider</span>, 7. <span class="cloze">Portal</span>.',
+                    '<strong>6 Revenue Models</strong>: 1. <span class="cloze">Advertising</span> (IG/YT), 2. <span class="cloze">Sales</span> (Shopee/Amazon), 3. <span class="cloze">Subscription</span> (Netflix/Spotify), 4. <span class="cloze">Free/Freemium</span> (LINE), 5. <span class="cloze">Transaction fee</span> (Shopee), 6. <span class="cloze">Affiliate</span> (YouTuber referral links).'
+                  ]
+                }
+              }
+            },
+            {
+              id: 'ch10_3',
+              branch: 'rose',
+              zh: { title: '10.3 數位行銷與社群電商', sub: 'Behavioral Targeting & Social', preview: '長尾 · Fig 10.3–10.5 · 群眾外包' },
+              en: { title: '10.3 Marketing & Social E-com', sub: 'Targeting, Ad Networks & Social', preview: 'Long Tail · Fig 10.3–10.5 · Crowdsourcing' },
+              content: {
+                zh: {
+                  def: '網際網路透過精準追蹤與社群影響力全面改造行銷。',
+                  points: [
+                    '<strong><span class="cloze">Long tail marketing</span>（長尾行銷）</strong>；廣告形式：Search、Display、Video/rich media、Email。',
+                    '<strong><span class="cloze">Behavioral targeting</span>（行為鎖定）</strong>、<span class="cloze">Programmatic ad buying</span>、<span class="cloze">Native advertising</span> → 引發隱私權疑慮。',
+                    '<strong>社群電商六大特色</strong>：Newsfeed、Timelines、<span class="cloze">Social sign-on</span>、<span class="cloze">Collaborative shopping</span>、Network notification、Social search。',
+                    '<strong><span class="cloze">Wisdom of crowds</span>（群眾智慧）</strong>與 <strong><span class="cloze">Crowdsourcing</span>（群眾外包）</strong>；案例：TikTok 互動風險。'
+                  ],
+                  chart: '<strong>圖表重點</strong>：Fig 10.3 訪客追蹤（粉紅上衣 Size 10 棄單與跨站再行銷）；Fig 10.4 網站個人化；Fig 10.5 Google Marketing Platform 廣告聯播網讀 Cookie 查 User Profile DB 推播橫幅廣告。'
+                },
+                en: {
+                  def: 'The Internet transforms marketing via behavioral tracking, ad networks, and social influence.',
+                  points: [
+                    '<strong><span class="cloze">Long tail marketing</span></strong>; Ad formats: Search, Display ads, Video/rich media, Email.',
+                    '<strong><span class="cloze">Behavioral targeting</span></strong>, <span class="cloze">Programmatic ad buying</span>, <span class="cloze">Native advertising</span> -> online privacy concerns.',
+                    '<strong>6 Social E-com Features</strong>: Newsfeed, Timelines, <span class="cloze">Social sign-on</span>, <span class="cloze">Collaborative shopping</span>, Network notification, Social search.',
+                    '<strong><span class="cloze">Wisdom of crowds</span></strong> & <strong><span class="cloze">Crowdsourcing</span></strong>; Spotlight: TikTok customer engagement.'
+                  ],
+                  chart: '<strong>Figures 10.3–10.5</strong>: Fig 10.3 Visitor Tracking (pink blouse size 10 abandoned cart & retargeting); Fig 10.4 Website Personalization; Fig 10.5 Google Marketing Platform Ad Network (cookies -> User Profile DB -> cross-site banner ads).'
+                }
+              }
+            },
+            {
+              id: 'ch10_4',
+              branch: 'amber',
+              zh: { title: '10.4 B2B 電子商務', sub: 'EDI, Private Networks & Exchanges', preview: '$8.6T→$10T · 一對多 vs 多對多' },
+              en: { title: '10.4 B2B E-commerce', sub: 'EDI, Private Networks & Exchanges', preview: '$8.6T→$10T · Spot Purchasing' },
+              content: {
+                zh: {
+                  def: '2022 美國 B2B 貿易約 <strong><span class="cloze">$16T</span></strong>，B2B 電商 <strong><span class="cloze">$8.6T</span></strong>（2026 預估 <strong><span class="cloze">$10T</span></strong>）。',
+                  points: [
+                    '<strong><span class="cloze">EDI</span>（Fig 10.6）</strong>：電腦對電腦交換標準化文件（發票、採購單），達成<span class="cloze">持續補貨（Continuous replenishment）</span>。',
+                    '<strong><span class="cloze">Private B2B networks</span>（Fig 10.7）</strong>：大型買家自有，直接連結夥伴（一對多）。',
+                    '<strong><span class="cloze">B2B marketplaces</span>（Fig 10.8）</strong>：眾多買賣雙方匯聚單一平台（多對多；分直接/間接品、垂直/水平）。',
+                    '<strong><span class="cloze">Exchanges</span>（交易所）</strong>：獨立第三方 B2B 市集，專供<strong><span class="cloze">現貨採購（spot purchasing）</span></strong>。'
+                  ]
+                },
+                en: {
+                  def: 'US B2B trade in 2022 ≈ <strong><span class="cloze">$16T</span></strong>; US B2B e-commerce ≈ <strong><span class="cloze">$8.6T</span></strong> (projected <strong><span class="cloze">$10T</span></strong> by 2026).',
+                  points: [
+                    '<strong><span class="cloze">EDI</span> (Fig 10.6)</strong>: Computer-to-computer exchange of standard documents (invoices, POs) enabling <span class="cloze">continuous replenishment</span>.',
+                    '<strong><span class="cloze">Private B2B networks</span> (Fig 10.7)</strong>: Owned by one large buyer firm connecting directly with partners.',
+                    '<strong><span class="cloze">B2B marketplaces</span> (Fig 10.8)</strong>: Many sellers & many buyers on one platform (direct/indirect, vertical/horizontal).',
+                    '<strong><span class="cloze">Exchanges</span></strong>: Independently owned third-party B2B marketplaces for <strong><span class="cloze">spot purchasing</span></strong>.'
+                  ]
+                }
+              }
+            },
+            {
+              id: 'ch10_5',
+              branch: 'sky',
+              zh: { title: '10.5 行動商務與 10.6 電商版圖', sub: 'M-commerce & E-com Presence', preview: '40% 佔比 · LBS · NFC/QR/P2P · 4 版圖' },
+              en: { title: '10.5 M-com & 10.6 Presence', sub: 'LBS, Payments & Presence Map', preview: '40% Share · LBS · NFC/QR/P2P · 6 Milestones' },
+              content: {
+                zh: {
+                  def: '2022 零售行動商務佔整體電商約 <strong><span class="cloze">40%</span></strong>（成長最快，Fig 10.9 2025 逼近 $700B）；建置電商版圖需整合官網、社群、Email 與線下媒體。',
+                  points: [
+                    '<strong>LBS 適地性服務（GPS）</strong>：<span class="cloze">Geosocial</span>（朋友位置）、<span class="cloze">Geoadvertising</span>（附近商店）、<span class="cloze">Geoinformation</span>（路過房價）。',
+                    '<strong>行動支付三大類</strong>：<span class="cloze">NFC</span>（Apple/Google/Samsung Pay）、<span class="cloze">QR Code</span>（Starbucks/Walmart）、<span class="cloze">P2P</span>（Venmo/Zelle）。',
+                    '<strong>電商版圖四大類（Fig 10.10）</strong>：Websites/Apps、Email、Social media、Offline media。',
+                    '<strong>六階段里程碑</strong>：Planning (mission statement) → Website dev → Web implementation → Social media plan → Social media implementation → Mobile plan。'
+                  ]
+                },
+                en: {
+                  def: 'Retail m-commerce ≈ <strong><span class="cloze">40%</span></strong> of all e-commerce in 2022 (fastest growing; Fig 10.9 heading toward ~$660B+ by 2025).',
+                  points: [
+                    '<strong>Location-Based Services (GPS)</strong>: <span class="cloze">Geosocial</span> (where friends are), <span class="cloze">Geoadvertising</span> (nearby shops), <span class="cloze">Geoinformation</span> (price of house you pass).',
+                    '<strong>3 Mobile Payment Systems</strong>: <span class="cloze">NFC</span> (Apple/Google/Samsung Pay), <span class="cloze">QR Code</span> (Starbucks, Walmart, Target), <span class="cloze">P2P</span> (Venmo, Zelle).',
+                    '<strong>4 Presence Types (Fig 10.10)</strong>: Websites/Apps, Email, Social media, Offline media.',
+                    '<strong>6 Timeline Milestones</strong>: Planning (mission statement) -> Website dev -> Web implementation -> Social media plan -> Social media implementation -> Mobile plan.'
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    };
+
+    /* =========================================================================
+       3. BILINGUAL EXAM SUMMARY TABLES (ZH & EN)
+       ========================================================================= */
+    const SUMMARY_TABLES = {
+      ch5: {
+        zh: {
+          title: '📊 Ch.5 IT 基礎設施 — 本章必考總表',
+          html: `
+            <div class="summary-table-wrap">
+              <h3>1. 雲端三大服務模式對照（含講義第 14 頁防雷）</h3>
+              <table class="summary-table">
+                <thead><tr><th>模式</th><th>核心提供內容</th><th>正確實例</th><th>⚠️ 考試防雷</th></tr></thead>
+                <tbody>
+                  <tr><td><strong><span class="cloze">IaaS</span></strong></td><td>租用運算、儲存與網路基礎設施</td><td>AWS EC2、S3、Azure VM</td><td rowspan="3">講義第 14 頁將 Google Drive、Gmail、M365 誤植於 IaaS，正確皆屬 <strong><span class="cloze">SaaS</span></strong>！</td></tr>
+                  <tr><td><strong><span class="cloze">PaaS</span></strong></td><td>開發與部署應用的平台工具</td><td>Identity Mgmt、開發部署平台</td></tr>
+                  <tr><td><strong><span class="cloze">SaaS</span></strong></td><td>透過瀏覽器直接使用雲端軟體</td><td><span class="cloze">Google Drive, Gmail, Microsoft 365</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="summary-table-wrap">
+              <h3>2. 主從架構、部署模式與 TCO 速查</h3>
+              <table class="summary-table">
+                <thead><tr><th>對照組</th><th>概念 A</th><th>概念 B</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>主從式架構</strong></td><td><strong>Two-tier</strong>：Client (ask+show) ⇄ Server (process+store+respond)</td><td><strong><span class="cloze">N-tier</span></strong>：Web Server (導流) → App Server (商業邏輯) → DB</td></tr>
+                  <tr><td><strong>雲端部署</strong></td><td><strong>Public</strong> (共享資源) / <strong>Private</strong> (單一組織專用)</td><td><strong><span class="cloze">Hybrid</span></strong>：銀行核心放私有雲＋行銷尖峰用公有雲</td></tr>
+                  <tr><td><strong><span class="cloze">TCO 模型</span></strong></td><td>直接 (採購) + 間接 (管理/水電/租金) + 隱藏 (支援/<span class="cloze">downtime</span>)</td><td>降本三招：<span class="cloze">雲端</span>、<span class="cloze">集中化</span>、<span class="cloze">標準化</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          `
+        },
+        en: {
+          title: '📊 Ch.5 IT Infrastructure — Exam Summary Table',
+          html: `
+            <div class="summary-table-wrap">
+              <h3>1. Cloud Service Models (with Slide 14 Errata Alert)</h3>
+              <table class="summary-table">
+                <thead><tr><th>Model</th><th>What Is Provided</th><th>Correct Examples</th><th>⚠️ Exam Trap</th></tr></thead>
+                <tbody>
+                  <tr><td><strong><span class="cloze">IaaS</span></strong></td><td>Processing, storage, networking infrastructure</td><td>AWS EC2, S3, Azure VMs</td><td rowspan="3">Slide 14 accidentally lists Google Drive, Gmail & M365 next to IaaS. They are <strong><span class="cloze">SaaS</span></strong>!</td></tr>
+                  <tr><td><strong><span class="cloze">PaaS</span></strong></td><td>Infrastructure + tools for developing/deploying apps</td><td>Identity Mgmt, App dev platforms</td></tr>
+                  <tr><td><strong><span class="cloze">SaaS</span></strong></td><td>Cloud-hosted software accessed via web browser</td><td><span class="cloze">Google Drive, Gmail, Microsoft 365</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="summary-table-wrap">
+              <h3>2. Key Distinctions: Architecture, Deployment & TCO</h3>
+              <table class="summary-table">
+                <thead><tr><th>Category</th><th>Concept A</th><th>Concept B</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Client/Server</strong></td><td><strong>Two-tier</strong>: Client (ask+show) <-> Server (process+store+respond)</td><td><strong><span class="cloze">N-tier</span></strong>: Web Server (traffic) -> App Server (business logic) -> DB</td></tr>
+                  <tr><td><strong>Deployment</strong></td><td><strong>Public</strong> (shared) / <strong>Private</strong> (solely for one org)</td><td><strong><span class="cloze">Hybrid</span></strong>: Bank core in private + peak marketing in public</td></tr>
+                  <tr><td><strong><span class="cloze">TCO Model</span></strong></td><td>Direct (purchase) + Indirect (admin/utilities/rent) + Hidden (<span class="cloze">downtime</span>)</td><td>Reduced via: <span class="cloze">Cloud</span>, <span class="cloze">Centralization</span>, <span class="cloze">Standardization</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          `
+        }
+      },
+      ch9: {
+        zh: {
+          title: '📊 Ch.9 企業應用系統 — 本章必考總表',
+          html: `
+            <div class="summary-table-wrap">
+              <h3>1. 企業三大系統對照（ERP vs SCM vs CRM）</h3>
+              <table class="summary-table">
+                <thead><tr><th>系統</th><th>核心目標</th><th>整合範圍</th><th>關鍵價值</th></tr></thead>
+                <tbody>
+                  <tr><td><strong><span class="cloze">ERP</span></strong></td><td>卓越營運</td><td>企業內部四大部門＋中央資料庫</td><td>資訊即時共享、提升營運效率</td></tr>
+                  <tr><td><strong><span class="cloze">SCM</span></strong></td><td>協調採購/生產/物流</td><td>上游供應商＋內部＋下游經銷零售</td><td>降庫存與供應鏈成本（最高佔預算 <span class="cloze">75%</span>）</td></tr>
+                  <tr><td><strong><span class="cloze">CRM</span></strong></td><td>顧客親密</td><td>面向顧客所有接觸點（銷/行/服）</td><td>單一顧客視角、降 <span class="cloze">Churn rate</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="summary-table-wrap">
+              <h3>2. SCM 與 CRM 易混淆概念</h3>
+              <table class="summary-table">
+                <thead><tr><th>對照組</th><th>概念 A</th><th>概念 B</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>SCM 驅動</strong></td><td><strong><span class="cloze">Push-based</span></strong> (預測生產 build-to-stock)</td><td><strong><span class="cloze">Pull-based</span></strong> (需求驅動 demand-driven)</td></tr>
+                  <tr><td><strong>SCM 軟體</strong></td><td><strong><span class="cloze">Planning</span></strong> (需求規劃、庫存與運輸設計)</td><td><strong><span class="cloze">Execution</span></strong> (管理倉庫與配送中心實體流動)</td></tr>
+                  <tr><td><strong>CRM 類型</strong></td><td><strong><span class="cloze">Operational CRM</span></strong> (前台 SFA/客服/行銷)</td><td><strong><span class="cloze">Analytical CRM</span></strong> (後台倉儲＋OLAP/CLTV)</td></tr>
+                  <tr><td><strong>延伸模組</strong></td><td><strong><span class="cloze">PRM</span></strong> (外部夥伴關係管理)</td><td><strong><span class="cloze">ERM</span></strong> (內部員工績效與培訓)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          `
+        },
+        en: {
+          title: '📊 Ch.9 Enterprise Applications — Exam Summary Table',
+          html: `
+            <div class="summary-table-wrap">
+              <h3>1. ERP vs. SCM vs. CRM</h3>
+              <table class="summary-table">
+                <thead><tr><th>System</th><th>Core Goal</th><th>Scope</th><th>Key Value</th></tr></thead>
+                <tbody>
+                  <tr><td><strong><span class="cloze">ERP</span></strong></td><td>Operational Excellence</td><td>Internal 4 functional areas + central DB</td><td>Immediate firm-wide data sharing & efficiency</td></tr>
+                  <tr><td><strong><span class="cloze">SCM</span></strong></td><td>Coordinate Logistics</td><td>Upstream suppliers + internal + downstream</td><td>Cut supply chain costs (up to <span class="cloze">75%</span> of budget)</td></tr>
+                  <tr><td><strong><span class="cloze">CRM</span></strong></td><td>Customer Intimacy</td><td>All customer touch points (Sales/Mktg/Svc)</td><td>Single customer view, lower <span class="cloze">Churn rate</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="summary-table-wrap">
+              <h3>2. High-Frequency MCQ Distinctions</h3>
+              <table class="summary-table">
+                <thead><tr><th>Category</th><th>Concept A</th><th>Concept B</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>SCM Model</strong></td><td><strong><span class="cloze">Push-based</span></strong> (build-to-stock / forecasts)</td><td><strong><span class="cloze">Pull-based</span></strong> (demand-driven / customer orders)</td></tr>
+                  <tr><td><strong>SCM Software</strong></td><td><strong><span class="cloze">Planning</span></strong> (demand planning, inventory levels)</td><td><strong><span class="cloze">Execution</span></strong> (physical flow via warehouses)</td></tr>
+                  <tr><td><strong>CRM Type</strong></td><td><strong><span class="cloze">Operational CRM</span></strong> (customer-facing SFA/service)</td><td><strong><span class="cloze">Analytical CRM</span></strong> (data warehouse + OLAP/CLTV)</td></tr>
+                  <tr><td><strong>Extended CRM</strong></td><td><strong><span class="cloze">PRM</span></strong> (external business partners)</td><td><strong><span class="cloze">ERM</span></strong> (internal employee performance/training)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          `
+        }
+      },
+      ch10: {
+        zh: {
+          title: '📊 Ch.10 電子商務 — 本章必考總表',
+          html: `
+            <div class="summary-table-wrap">
+              <h3>1. B2B 電商模式對照</h3>
+              <table class="summary-table">
+                <thead><tr><th>模式</th><th>架構關係</th><th>核心用途</th></tr></thead>
+                <tbody>
+                  <tr><td><strong><span class="cloze">EDI</span></strong></td><td>系統對系統</td><td>標準化電子文件交換（發票/採購單），達成<span class="cloze">持續補貨</span></td></tr>
+                  <tr><td><strong><span class="cloze">Private B2B Network</span></strong></td><td>一對多</td><td>單一大買家自有安全網站，直連供應商與夥伴</td></tr>
+                  <tr><td><strong><span class="cloze">B2B Marketplace</span></strong></td><td>多對多</td><td>眾多買賣雙方於單一平台採購、比價與履約</td></tr>
+                  <tr><td><strong><span class="cloze">Exchanges</span></strong></td><td>獨立第三方</td><td>專供企業<strong><span class="cloze">現貨採購（spot purchasing）</span></strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="summary-table-wrap">
+              <h3>2. 行動商務 LBS、行動支付與數位商品防雷</h3>
+              <table class="summary-table">
+                <thead><tr><th>類別</th><th>細分項目</th><th>重點與實例</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>LBS (GPS)</strong></td><td><span class="cloze">Geosocial</span> / <span class="cloze">Geoadvertising</span> / <span class="cloze">Geoinformation</span></td><td>朋友位置 / 附近商店 / 路過房價</td></tr>
+                  <tr><td><strong>行動支付</strong></td><td><span class="cloze">NFC</span> / <span class="cloze">QR Code</span> / <span class="cloze">P2P</span></td><td>Apple Pay / Starbucks / Venmo & Zelle</td></tr>
+                  <tr><td><strong>數位商品</strong></td><td>第一單位成本 ≈ 全部；配送趨近 0</td><td>⚠️ <strong><span class="cloze">行銷成本維持不變</span></strong>；毛衣 DTC $48.50→$20.45</td></tr>
+                </tbody>
+              </table>
+            </div>
+          `
+        },
+        en: {
+          title: '📊 Ch.10 E-commerce — Exam Summary Table',
+          html: `
+            <div class="summary-table-wrap">
+              <h3>1. B2B E-commerce Models</h3>
+              <table class="summary-table">
+                <thead><tr><th>Model</th><th>Relationship</th><th>Core Purpose</th></tr></thead>
+                <tbody>
+                  <tr><td><strong><span class="cloze">EDI</span></strong></td><td>Computer-to-Computer</td><td>Standard documents (invoices, POs) for <span class="cloze">continuous replenishment</span></td></tr>
+                  <tr><td><strong><span class="cloze">Private B2B Network</span></strong></td><td>One-to-Many</td><td>Owned by one large buyer connecting directly with partners</td></tr>
+                  <tr><td><strong><span class="cloze">B2B Marketplace</span></strong></td><td>Many-to-Many</td><td>Catalogs, sourcing, automated purchasing & fulfillment</td></tr>
+                  <tr><td><strong><span class="cloze">Exchanges</span></strong></td><td>Independent 3rd-Party</td><td>B2B marketplaces specifically for <strong><span class="cloze">spot purchasing</span></strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="summary-table-wrap">
+              <h3>2. M-commerce (LBS & Payments) & Digital Goods Trap</h3>
+              <table class="summary-table">
+                <thead><tr><th>Category</th><th>Sub-types</th><th>Key Details & Examples</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>LBS (GPS)</strong></td><td><span class="cloze">Geosocial</span> / <span class="cloze">Geoadvertising</span> / <span class="cloze">Geoinformation</span></td><td>Friends' location / Nearby shops / House prices</td></tr>
+                  <tr><td><strong>Payments</strong></td><td><span class="cloze">NFC</span> / <span class="cloze">QR Code</span> / <span class="cloze">P2P</span></td><td>Apple Pay / Starbucks & Walmart / Venmo & Zelle</td></tr>
+                  <tr><td><strong>Digital Goods</strong></td><td>First-unit cost ≈ total; delivery ≈ 0</td><td>⚠️ <strong><span class="cloze">Marketing costs remain the same</span></strong>; Sweater DTC $48.50→$20.45</td></tr>
+                </tbody>
+              </table>
+            </div>
+          `
+        }
+      }
+    };
+
+    /* =========================================================================
+       4. STATE & LOCALSTORAGE (Preserves existing mis_ch5_9_10_v1 notes!)
+       ========================================================================= */
+    let state = {
+      lang: 'zh',
+      currentChapter: 'ch5',
+      selectedNodeId: 'ch5_root',
+      sidebarCollapsed: false,
+      clozeMode: false,
+      collapsedNodes: {},
+      zoom: 1,
+      panX: 60,
+      panY: 40,
+      isDragging: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      searchMatches: new Set()
+    };
+
+    let userData = {
+      lang: 'zh',
+      personalNotes: {},
+      edits_zh: {},
+      edits_en: {}
+    };
+
+    function loadUserData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            userData.lang = parsed.lang === 'en' ? 'en' : 'zh';
+            userData.personalNotes = parsed.personalNotes || {};
+            // Migrate legacy customLectures to edits_zh seamlessly
+            userData.edits_zh = parsed.edits_zh || parsed.customLectures || {};
+            userData.edits_en = parsed.edits_en || {};
+            state.lang = userData.lang;
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to load localStorage:', e);
+      }
+    }
+
+    function saveUserData() {
+      try {
+        userData.lang = state.lang;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
+      } catch (e) {
+        showToast('⚠️ Storage error');
+      }
+    }
+
+    function getEditMap() {
+      return state.lang === 'en' ? userData.edits_en : userData.edits_zh;
+    }
+
+    function hasUserModification(nodeId) {
+      const hasNote = !!(userData.personalNotes[nodeId] && userData.personalNotes[nodeId].trim().length > 0);
+      const hasZh = !!(userData.edits_zh[nodeId] && userData.edits_zh[nodeId].trim().length > 0);
+      const hasEn = !!(userData.edits_en[nodeId] && userData.edits_en[nodeId].trim().length > 0);
+      return hasNote || hasZh || hasEn;
+    }
+
+    /* =========================================================================
+       5. HELPERS & DEFAULT LECTURE HTML
+       ========================================================================= */
+    function findNodeById(node, id) {
+      if (node.id === id) return node;
+      if (node.children) {
+        for (const c of node.children) {
+          const found = findNodeById(c, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function getAllNodesWithChapter() {
+      const list = [];
+      for (const [chKey, chObj] of Object.entries(CHAPTERS)) {
+        function walk(node) {
+          list.push({ chKey, node });
+          if (node.children) node.children.forEach(walk);
+        }
+        walk(chObj.root);
+      }
+      return list;
+    }
+
+    function buildDefaultLectureHTML(node, lang = state.lang) {
+      const c = (node.content && node.content[lang]) ? node.content[lang] : {};
+      const t = UI_TEXT[lang];
+      let html = '';
+      if (c.def) {
+        html += `<div class="note-section"><div class="note-section-title">${t.secDef}</div><div class="note-content">${c.def}</div></div>`;
+      }
+      if (c.points && c.points.length) {
+        html += `<div class="note-section"><div class="note-section-title">${t.secPoints}</div><div class="note-content"><ul>${c.points.map(p => `<li>${p}</li>`).join('')}</ul></div></div>`;
+      }
+      if (c.chart) {
+        html += `<div class="chart-box"><div class="note-section-title">${t.secChart}</div><div class="note-content">${c.chart}</div></div>`;
+      }
+      if (c.examples) {
+        html += `<div class="example-box"><div class="note-section-title">${t.secExamples}</div><div class="note-content">${c.examples}</div></div>`;
+      }
+      if (c.warning) {
+        html += `<div class="warning-box"><div class="note-section-title">${t.secWarning}</div><div class="note-content">${c.warning}</div></div>`;
+      }
+      return html;
+    }
+
+    function stripHTML(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html || '';
+      return tmp.textContent || tmp.innerText || '';
+    }
+
+    /* =========================================================================
+       6. BILINGUAL UI UPDATE
+       ========================================================================= */
+    function applyLanguageUI() {
+      const t = UI_TEXT[state.lang];
+      document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-Hant';
+      document.getElementById('lang-zh').classList.toggle('active', state.lang === 'zh');
+      document.getElementById('lang-en').classList.toggle('active', state.lang === 'en');
+
+      document.getElementById('ui-brand').textContent = t.brand;
+      document.getElementById('tab-ch5').textContent = t.tabs.ch5;
+      document.getElementById('tab-ch9').textContent = t.tabs.ch9;
+      document.getElementById('tab-ch10').textContent = t.tabs.ch10;
+      document.getElementById('search-input').placeholder = t.searchPlaceholder;
+      document.getElementById('ui-cloze').textContent = t.cloze;
+      document.getElementById('ui-summary').textContent = t.summary;
+      document.getElementById('ui-export').textContent = t.exportBtn;
+      document.getElementById('ui-import').textContent = t.importBtn;
+      document.getElementById('exit-immersive-btn').textContent = t.exitImmersive;
+      document.getElementById('ctrl-fit').textContent = t.fit;
+      document.getElementById('ctrl-expand-all').textContent = t.expandAll;
+      document.getElementById('ctrl-collapse-all').textContent = t.collapseAll;
+      document.getElementById('collapsed-hint-btn').textContent = t.viewNotes;
+      document.getElementById('sidebar-handle').textContent = state.sidebarCollapsed ? t.showSidebar : t.hideSidebar;
+
+      document.getElementById('ui-key-points-title').textContent = t.keyPointsTitle;
+      document.getElementById('ui-edit-btn').textContent = t.editBtn;
+      document.getElementById('ui-editor-hint').textContent = t.editorHint;
+      document.getElementById('ui-reset-btn').textContent = t.resetBtn;
+      document.getElementById('ui-cancel-btn').textContent = t.cancelBtn;
+      document.getElementById('ui-save-btn').textContent = t.saveBtn;
+      document.getElementById('ui-my-notes-title').textContent = t.myNotesTitle;
+      document.getElementById('personal-note-input').placeholder = t.notesPlaceholder;
+      document.getElementById('save-status-text').textContent = t.savedSync;
+      document.getElementById('ui-modal-cloze').textContent = t.cloze;
+      document.getElementById('ui-close-modal').textContent = t.closeModal;
+
+      // Render quick-tag pills
+      const tagsContainer = document.getElementById('quick-tags');
+      tagsContainer.innerHTML = t.tags.map(tag => `<button class="tag-chip" data-tag="${tag.text}">${tag.label}</button>`).join('');
+      tagsContainer.querySelectorAll('.tag-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tag = btn.dataset.tag + ' ';
+          const start = personalInput.selectionStart;
+          const end = personalInput.selectionEnd;
+          const val = personalInput.value;
+          const prefix = (start > 0 && val[start - 1] !== '\n') ? '\n' : '';
+          personalInput.value = val.slice(0, start) + prefix + tag + val.slice(end);
+          personalInput.focus();
+          personalInput.dispatchEvent(new Event('input'));
+        });
+      });
+
+      // Re-render Mind Map (recalculates bounding boxes so no overlap!) & Notes Panel
+      renderMindMap(false);
+      const curNode = findNodeById(CHAPTERS[state.currentChapter].root, state.selectedNodeId);
+      if (curNode) renderNotesPanel(curNode);
+
+      // Update summary modal if open
+      if (summaryModal.classList.contains('open')) {
+        const data = SUMMARY_TABLES[state.currentChapter][state.lang];
+        document.getElementById('summary-modal-title').textContent = data.title;
+        document.getElementById('summary-modal-body').innerHTML = data.html;
+      }
+    }
+
+    document.getElementById('lang-zh').addEventListener('click', () => {
+      if (state.lang === 'zh') return;
+      state.lang = 'zh';
+      saveUserData();
+      applyLanguageUI();
+      showToast(UI_TEXT.zh.toastLang);
+    });
+
+    document.getElementById('lang-en').addEventListener('click', () => {
+      if (state.lang === 'en') return;
+      state.lang = 'en';
+      saveUserData();
+      applyLanguageUI();
+      showToast(UI_TEXT.en.toastLang);
+    });
+
+    /* =========================================================================
+       7. MIND MAP RENDERING & DYNAMIC LAYOUT ENGINE
+       ========================================================================= */
+    const worldEl = document.getElementById('mindmap-world');
+    const nodesEl = document.getElementById('mindmap-nodes');
+    const edgesEl = document.getElementById('mindmap-edges');
+    const canvasEl = document.getElementById('canvas-container');
+
+    const BRANCH_LINE_COLORS = {
+      root: '#475569',
+      indigo: '#6366f1',
+      emerald: '#10b981',
+      rose: '#f43f5e',
+      amber: '#f59e0b',
+      sky: '#0ea5e9',
+      violet: '#8b5cf6'
+    };
+
+    let nodePositions = {};
+
+    function renderMindMap(autoFit = false) {
+      const root = CHAPTERS[state.currentChapter].root;
+      nodesEl.innerHTML = '';
+      edgesEl.innerHTML = '';
+      nodePositions = {};
+
+      const domMap = {};
+      function createDom(node, level, branchColor) {
+        const myBranch = level === 1 ? (node.branch || 'indigo') : branchColor;
+        const meta = node[state.lang] || node.zh;
+        const div = document.createElement('div');
+        div.className = `mm-node level-${level} ${myBranch ? 'branch-' + myBranch : ''}`;
+        if (state.selectedNodeId === node.id) div.classList.add('selected');
+        if (state.searchMatches.has(node.id)) div.classList.add('search-match');
+        div.dataset.id = node.id;
+
+        div.innerHTML = `
+          <div class="node-title">${meta.title}</div>
+          ${meta.sub ? `<div class="node-sub">${meta.sub}</div>` : ''}
+          ${meta.preview ? `<hr class="node-divider" /><div class="node-preview">${meta.preview}</div>` : ''}
+        `;
+
+        if (hasUserModification(node.id)) {
+          const badge = document.createElement('span');
+          badge.className = 'mm-badge';
+          badge.textContent = '✏️';
+          div.appendChild(badge);
+        }
+
+        if (node.children && node.children.length > 0) {
+          const toggle = document.createElement('button');
+          toggle.className = 'mm-toggle';
+          toggle.textContent = state.collapsedNodes[node.id] ? '+' : '−';
+          toggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.collapsedNodes[node.id]) delete state.collapsedNodes[node.id];
+            else state.collapsedNodes[node.id] = true;
+            renderMindMap(false);
+          });
+          div.appendChild(toggle);
+        }
+
+        div.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectNode(node.id, false);
+        });
+        div.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          selectNode(node.id, true);
+        });
+
+        nodesEl.appendChild(div);
+        domMap[node.id] = { el: div, node, level, branch: myBranch };
+
+        if (node.children && !state.collapsedNodes[node.id]) {
+          node.children.forEach(c => createDom(c, level + 1, myBranch));
+        }
+      }
+      createDom(root, 0, 'root');
+
+      const H_GAP = 68;
+      const V_GAP = 18;
+
+      function measureSubtree(node) {
+        const info = domMap[node.id];
+        info.w = info.el.offsetWidth;
+        info.h = info.el.offsetHeight;
+        if (!node.children || node.children.length === 0 || state.collapsedNodes[node.id]) {
+          info.subH = info.h;
+          return info.subH;
+        }
+        let total = 0;
+        node.children.forEach((c, idx) => {
+          total += measureSubtree(c);
+          if (idx > 0) total += V_GAP;
+        });
+        info.subH = Math.max(info.h, total);
+        return info.subH;
+      }
+      measureSubtree(root);
+
+      function assignPos(node, x, topY) {
+        const info = domMap[node.id];
+        const y = topY + (info.subH - info.h) / 2;
+        info.x = x;
+        info.y = y;
+        info.el.style.left = x + 'px';
+        info.el.style.top = y + 'px';
+        nodePositions[node.id] = { x, y, w: info.w, h: info.h };
+
+        if (node.children && node.children.length > 0 && !state.collapsedNodes[node.id]) {
+          let curY = topY;
+          const totalChildrenH = node.children.reduce((acc, c, i) => acc + domMap[c.id].subH + (i > 0 ? V_GAP : 0), 0);
+          if (totalChildrenH < info.subH) curY += (info.subH - totalChildrenH) / 2;
+          node.children.forEach(c => {
+            assignPos(c, x + info.w + H_GAP, curY);
+            drawBezier(info, domMap[c.id]);
+            curY += domMap[c.id].subH + V_GAP;
+          });
+        }
+      }
+      assignPos(root, 40, 40);
+
+      if (autoFit) fitToScreen();
+      else applyTransform();
+    }
+
+    function drawBezier(parentInfo, childInfo) {
+      const x1 = parentInfo.x + parentInfo.w;
+      const y1 = parentInfo.y + parentInfo.h / 2;
+      const x2 = childInfo.x;
+      const y2 = childInfo.y + childInfo.h / 2;
+      const dx = (x2 - x1) * 0.52;
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', BRANCH_LINE_COLORS[childInfo.branch] || '#64748b');
+      path.setAttribute('stroke-width', childInfo.level === 1 ? '2.4' : '1.9');
+      path.setAttribute('stroke-linecap', 'round');
+      edgesEl.appendChild(path);
+    }
+
+    /* =========================================================================
+       8. PAN, ZOOM & FIT TO SCREEN
+       ========================================================================= */
+    function applyTransform() {
+      worldEl.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+      document.getElementById('zoom-label').textContent = Math.round(state.zoom * 100) + '%';
+    }
+
+    function fitToScreen() {
+      const ids = Object.keys(nodePositions);
+      if (!ids.length) return;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      ids.forEach(id => {
+        const p = nodePositions[id];
+        minX = Math.min(minX, p.x);
+        minY = Math.min(minY, p.y);
+        maxX = Math.max(maxX, p.x + p.w);
+        maxY = Math.max(maxY, p.y + p.h);
+      });
+
+      const cw = canvasEl.clientWidth;
+      const ch = canvasEl.clientHeight;
+      const contentW = maxX - minX + 80;
+      const contentH = maxY - minY + 100;
+
+      const scale = Math.min(1.0, Math.max(0.35, Math.min(cw / contentW, ch / contentH)));
+      state.zoom = scale;
+      state.panX = (cw - (maxX - minX) * scale) / 2 - minX * scale;
+      state.panY = (ch - (maxY - minY) * scale) / 2 - minY * scale;
+      applyTransform();
+    }
+
+    function centerOnNode(nodeId) {
+      const p = nodePositions[nodeId];
+      if (!p) return;
+      const cw = canvasEl.clientWidth;
+      const ch = canvasEl.clientHeight;
+      state.zoom = Math.max(state.zoom, 0.9);
+      state.panX = cw / 2 - (p.x + p.w / 2) * state.zoom;
+      state.panY = ch / 2 - (p.y + p.h / 2) * state.zoom;
+      applyTransform();
+    }
+
+    canvasEl.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.mm-node') || e.target.closest('#canvas-controls') || e.target.closest('#collapsed-hint') || e.target.closest('#sidebar-handle')) return;
+      state.isDragging = true;
+      state.dragStartX = e.clientX - state.panX;
+      state.dragStartY = e.clientY - state.panY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!state.isDragging) return;
+      state.panX = e.clientX - state.dragStartX;
+      state.panY = e.clientY - state.dragStartY;
+      applyTransform();
+    });
+
+    window.addEventListener('mouseup', () => { state.isDragging = false; });
+
+    let touchStartX = 0, touchStartY = 0;
+    canvasEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1 && !e.target.closest('.mm-node')) {
+        touchStartX = e.touches[0].clientX - state.panX;
+        touchStartY = e.touches[0].clientY - state.panY;
+      }
+    }, { passive: true });
+
+    canvasEl.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1 && !e.target.closest('.mm-node')) {
+        state.panX = e.touches[0].clientX - touchStartX;
+        state.panY = e.touches[0].clientY - touchStartY;
+        applyTransform();
+      }
+    }, { passive: true });
+
+    canvasEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvasEl.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+      const delta = e.deltaY < 0 ? 1.1 : 0.9;
+      const newZoom = Math.min(2.2, Math.max(0.3, state.zoom * delta));
+      const ratio = newZoom / state.zoom;
+      state.panX = mouseX - (mouseX - state.panX) * ratio;
+      state.panY = mouseY - (mouseY - state.panY) * ratio;
+      state.zoom = newZoom;
+      applyTransform();
+    }, { passive: false });
+
+    /* =========================================================================
+       9. NODE SELECTION, SIDEBAR & CUSTOM EDITING
+       ========================================================================= */
+    const notesPanel = document.getElementById('notes-panel');
+    const sidebarHandle = document.getElementById('sidebar-handle');
+    const collapsedHint = document.getElementById('collapsed-hint');
+    const collapsedHintTitle = document.getElementById('collapsed-hint-title');
+    const lectureArea = document.getElementById('lecture-content-area');
+    const personalInput = document.getElementById('personal-note-input');
+    const editorBox = document.getElementById('lecture-editor-box');
+    const editorTextarea = document.getElementById('lecture-editor-textarea');
+
+    function selectNode(nodeId, forceOpenPanel = false) {
+      state.selectedNodeId = nodeId;
+      document.querySelectorAll('.mm-node').forEach(el => {
+        el.classList.toggle('selected', el.dataset.id === nodeId);
+      });
+
+      const node = findNodeById(CHAPTERS[state.currentChapter].root, nodeId);
+      if (!node) return;
+
+      renderNotesPanel(node);
+
+      if (state.sidebarCollapsed) {
+        if (forceOpenPanel) {
+          setSidebarCollapsed(false);
+        } else {
+          collapsedHintTitle.textContent = (node[state.lang] || node.zh).title;
+          collapsedHint.classList.add('visible');
+        }
+      }
+    }
+
+    function renderNotesPanel(node) {
+      const chName = CHAPTERS[state.currentChapter].name[state.lang];
+      const meta = node[state.lang] || node.zh;
+      document.getElementById('panel-breadcrumb').textContent = chName;
+      document.getElementById('panel-title').textContent = meta.title;
+
+      editorBox.classList.remove('open');
+
+      const edits = getEditMap();
+      lectureArea.innerHTML = edits[node.id] || buildDefaultLectureHTML(node, state.lang);
+
+      personalInput.value = userData.personalNotes[node.id] || '';
+      document.getElementById('save-status-text').textContent = UI_TEXT[state.lang].savedSync;
+    }
+
+    function setSidebarCollapsed(collapsed) {
+      state.sidebarCollapsed = collapsed;
+      notesPanel.classList.toggle('collapsed', collapsed);
+      const t = UI_TEXT[state.lang];
+      sidebarHandle.textContent = collapsed ? t.showSidebar : t.hideSidebar;
+      if (!collapsed) collapsedHint.classList.remove('visible');
+      setTimeout(() => applyTransform(), 240);
+    }
+
+    personalInput.addEventListener('input', () => {
+      const id = state.selectedNodeId;
+      if (!id) return;
+      userData.personalNotes[id] = personalInput.value;
+      saveUserData();
+      document.getElementById('save-status-text').textContent = UI_TEXT[state.lang].savedNow;
+      updateNodeBadge(id);
+    });
+
+    document.getElementById('btn-edit-lecture').addEventListener('click', () => {
+      const node = findNodeById(CHAPTERS[state.currentChapter].root, state.selectedNodeId);
+      if (!node) return;
+      const edits = getEditMap();
+      editorTextarea.value = edits[node.id] || buildDefaultLectureHTML(node, state.lang);
+      editorBox.classList.toggle('open');
+    });
+
+    document.getElementById('btn-cancel-edit').addEventListener('click', () => {
+      editorBox.classList.remove('open');
+    });
+
+    document.getElementById('btn-save-lecture').addEventListener('click', () => {
+      const id = state.selectedNodeId;
+      if (!id) return;
+      getEditMap()[id] = editorTextarea.value;
+      saveUserData();
+      lectureArea.innerHTML = editorTextarea.value;
+      editorBox.classList.remove('open');
+      updateNodeBadge(id);
+      showToast(UI_TEXT[state.lang].toastSavedEdit);
+    });
+
+    document.getElementById('btn-reset-lecture').addEventListener('click', () => {
+      const node = findNodeById(CHAPTERS[state.currentChapter].root, state.selectedNodeId);
+      if (!node) return;
+      delete getEditMap()[node.id];
+      saveUserData();
+      const defHtml = buildDefaultLectureHTML(node, state.lang);
+      lectureArea.innerHTML = defHtml;
+      editorTextarea.value = defHtml;
+      editorBox.classList.remove('open');
+      updateNodeBadge(node.id);
+      showToast(UI_TEXT[state.lang].toastResetEdit);
+    });
+
+    function updateNodeBadge(nodeId) {
+      const el = nodesEl.querySelector(`.mm-node[data-id="${nodeId}"]`);
+      if (!el) return;
+      const existing = el.querySelector('.mm-badge');
+      const shouldHave = hasUserModification(nodeId);
+      if (shouldHave && !existing) {
+        const badge = document.createElement('span');
+        badge.className = 'mm-badge';
+        badge.textContent = '✏️';
+        el.appendChild(badge);
+      } else if (!shouldHave && existing) {
+        existing.remove();
+      }
+    }
+
+    /* =========================================================================
+       10. ACTIVE RECALL, SEARCH, MODAL, EXPORT/IMPORT & FULLSCREEN
+       ========================================================================= */
+    function toggleClozeMode() {
+      state.clozeMode = !state.clozeMode;
+      document.body.classList.toggle('cloze-mode', state.clozeMode);
+      document.getElementById('btn-cloze').classList.toggle('active-cloze', state.clozeMode);
+      document.getElementById('modal-cloze-btn').classList.toggle('active-cloze', state.clozeMode);
+      if (state.clozeMode) {
+        document.querySelectorAll('.cloze.revealed').forEach(el => el.classList.remove('revealed'));
+        showToast(UI_TEXT[state.lang].toastClozeOn);
+      } else {
+        showToast(UI_TEXT[state.lang].toastClozeOff);
+      }
+    }
+
+    document.getElementById('btn-cloze').addEventListener('click', toggleClozeMode);
+    document.getElementById('modal-cloze-btn').addEventListener('click', toggleClozeMode);
+
+    document.addEventListener('click', (e) => {
+      if (state.clozeMode && e.target.classList.contains('cloze')) {
+        e.target.classList.toggle('revealed');
+      }
+    });
+
+    // Live Search (Searches BOTH ZH & EN content + Personal Notes)
+    const searchInput = document.getElementById('search-input');
+    const searchClear = document.getElementById('search-clear');
+    const searchDropdown = document.getElementById('search-dropdown');
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      searchClear.style.display = q ? 'block' : 'none';
+      state.searchMatches.clear();
+
+      if (!q) {
+        searchDropdown.classList.remove('open');
+        document.querySelectorAll('.mm-node.search-match').forEach(el => el.classList.remove('search-match'));
+        return;
+      }
+
+      const all = getAllNodesWithChapter();
+      const results = [];
+
+      all.forEach(({ chKey, node }) => {
+        const zhText = stripHTML(userData.edits_zh[node.id] || buildDefaultLectureHTML(node, 'zh'));
+        const enText = stripHTML(userData.edits_en[node.id] || buildDefaultLectureHTML(node, 'en'));
+        const personalText = userData.personalNotes[node.id] || '';
+        const titleCur = (node[state.lang] || node.zh).title;
+        const combined = (node.zh.title + ' ' + node.en.title + ' ' + zhText + ' ' + enText + ' ' + personalText).toLowerCase();
+
+        if (combined.includes(q)) {
+          state.searchMatches.add(node.id);
+          const activeText = state.lang === 'en' ? enText : zhText;
+          let snippet = '';
+          if (personalText.toLowerCase().includes(q)) {
+            snippet = '📝 ' + personalText;
+          } else {
+            const idx = activeText.toLowerCase().indexOf(q);
+            snippet = idx >= 0 ? activeText.slice(Math.max(0, idx - 16), idx + 55) + '...' : activeText.slice(0, 65) + '...';
+          }
+          results.push({ chKey, id: node.id, title: titleCur, snippet });
+        }
+      });
+
+      document.querySelectorAll('.mm-node').forEach(el => {
+        el.classList.toggle('search-match', state.searchMatches.has(el.dataset.id));
+      });
+
+      if (results.length === 0) {
+        searchDropdown.innerHTML = `<div class="search-empty">${UI_TEXT[state.lang].searchEmpty}</div>`;
+      } else {
+        searchDropdown.innerHTML = results.map(r => `
+          <div class="search-item" data-ch="${r.chKey}" data-id="${r.id}">
+            <div class="search-item-title">
+              <span class="search-ch-tag">${r.chKey.toUpperCase()}</span>
+              <span>${r.title}</span>
+            </div>
+            <div class="search-item-snippet">${r.snippet}</div>
+          </div>
+        `).join('');
+      }
+      searchDropdown.classList.add('open');
+    });
+
+    searchDropdown.addEventListener('click', (e) => {
+      const item = e.target.closest('.search-item');
+      if (!item) return;
+      searchDropdown.classList.remove('open');
+      if (state.currentChapter !== item.dataset.ch) switchChapter(item.dataset.ch, false);
+      state.collapsedNodes = {};
+      renderMindMap(false);
+      selectNode(item.dataset.id, true);
+      centerOnNode(item.dataset.id);
+    });
+
+    searchClear.addEventListener('click', () => {
+      searchInput.value = '';
+      searchInput.dispatchEvent(new Event('input'));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-wrap')) searchDropdown.classList.remove('open');
+    });
+
+    // Summary Modal
+    const summaryModal = document.getElementById('summary-modal');
+    document.getElementById('btn-summary').addEventListener('click', () => {
+      const data = SUMMARY_TABLES[state.currentChapter][state.lang];
+      document.getElementById('summary-modal-title').textContent = data.title;
+      document.getElementById('summary-modal-body').innerHTML = data.html;
+      summaryModal.classList.add('open');
+    });
+
+    document.getElementById('btn-close-modal').addEventListener('click', () => summaryModal.classList.remove('open'));
+    summaryModal.addEventListener('click', (e) => { if (e.target === summaryModal) summaryModal.classList.remove('open'); });
+
+    // Export / Import JSON
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const payload = { storageKey: STORAGE_KEY, exportedAt: new Date().toISOString(), data: userData };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MIS_Notes_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(UI_TEXT[state.lang].toastExported);
+    });
+
+    const importFile = document.getElementById('import-file');
+    document.getElementById('btn-import').addEventListener('click', () => importFile.click());
+
+    importFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const imp = parsed.data || parsed;
+          userData.personalNotes = { ...userData.personalNotes, ...(imp.personalNotes || {}) };
+          userData.edits_zh = { ...userData.edits_zh, ...(imp.edits_zh || imp.customLectures || {}) };
+          userData.edits_en = { ...userData.edits_en, ...(imp.edits_en || {}) };
+          saveUserData();
+          renderMindMap(false);
+          const curNode = findNodeById(CHAPTERS[state.currentChapter].root, state.selectedNodeId);
+          if (curNode) renderNotesPanel(curNode);
+          showToast(UI_TEXT[state.lang].toastImported);
+        } catch (err) {
+          showToast('⚠️ Invalid JSON file');
+        }
+        importFile.value = '';
+      };
+      reader.readAsText(file);
+    });
+
+    // Fullscreen / Zen Fallback
+    document.getElementById('btn-fullscreen').addEventListener('click', async () => {
+      if (!document.fullscreenElement) {
+        try {
+          if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+          else enterImmersive();
+        } catch (err) { enterImmersive(); }
+      } else {
+        try { await document.exitFullscreen(); } catch (err) { exitImmersive(); }
+      }
+    });
+
+    function enterImmersive() {
+      document.body.classList.add('immersive');
+      setTimeout(() => fitToScreen(), 120);
+    }
+
+    function exitImmersive() {
+      document.body.classList.remove('immersive');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      setTimeout(() => fitToScreen(), 120);
+    }
+
+    document.getElementById('exit-immersive-btn').addEventListener('click', exitImmersive);
+
+    /* =========================================================================
+       11. CHAPTER SWITCHING & CONTROLS
+       ========================================================================= */
+    function switchChapter(chKey, autoFit = true) {
+      state.currentChapter = chKey;
+      state.selectedNodeId = CHAPTERS[chKey].root.id;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.ch === chKey);
+      });
+      renderMindMap(autoFit);
+      selectNode(state.selectedNodeId, false);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchChapter(btn.dataset.ch, true));
+    });
+
+    sidebarHandle.addEventListener('click', () => setSidebarCollapsed(!state.sidebarCollapsed));
+    document.getElementById('collapsed-hint-btn').addEventListener('click', () => setSidebarCollapsed(false));
+
+    document.getElementById('ctrl-zoom-in').addEventListener('click', () => {
+      state.zoom = Math.min(2.2, state.zoom * 1.15);
+      applyTransform();
+    });
+    document.getElementById('ctrl-zoom-out').addEventListener('click', () => {
+      state.zoom = Math.max(0.3, state.zoom / 1.15);
+      applyTransform();
+    });
+    document.getElementById('ctrl-fit').addEventListener('click', fitToScreen);
+    document.getElementById('ctrl-expand-all').addEventListener('click', () => {
+      state.collapsedNodes = {};
+      renderMindMap(true);
+    });
+    document.getElementById('ctrl-collapse-all').addEventListener('click', () => {
+      const root = CHAPTERS[state.currentChapter].root;
+      state.collapsedNodes = {};
+      if (root.children) root.children.forEach(c => { state.collapsedNodes[c.id] = true; });
+      renderMindMap(true);
+    });
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    window.onload = function () {
+      loadUserData();
+      applyLanguageUI();
+      switchChapter('ch5', true);
+    };
+
+    window.addEventListener('resize', () => applyTransform());
+  </script>
+</body>
+</html>
